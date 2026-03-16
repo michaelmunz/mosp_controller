@@ -13,14 +13,15 @@ from serial_interface.serial_interface import SerialInterface
 
 
 class Sensor(ABC):
-    def __init__(self, serial_interface: SerialInterface, client_id: str, topics_to_subscribe: typing.List[str]):
+    def __init__(self, serial_interface: SerialInterface, client_id: str, code: int, topics_to_subscribe: typing.List[str] = []):
         self.serial_interface = serial_interface        
+        self.code = code
         self.mqtt_publisher = SensorPublisher(self, client_id, topics_to_subscribe)
-        self.serial_interface.register_client(self)
+        self.serial_interface.register_client(self, code)
         
            
     @abstractmethod
-    def on_serial_data(self, code: int, decoded: bytes) -> bool:
+    def on_serial_data(self, decoded: bytes) -> bool:
         """Handle incoming serial data. Return True if the data was handled, False otherwise."""
         pass
     
@@ -30,7 +31,7 @@ class Sensor(ABC):
 
 
 class SensorPublisher(BasicMQTTClient):
-    def __init__(self, sensor: Sensor, client_id: str, topics_to_subscribe: typing.List[str]):
+    def __init__(self, sensor: Sensor, client_id: str, topics_to_subscribe: typing.List[str] = []):
         super().__init__(client_id, topics_to_subscribe)                
         self.sensor = sensor
         

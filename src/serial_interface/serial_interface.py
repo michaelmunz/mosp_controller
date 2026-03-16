@@ -11,7 +11,7 @@ class SerialClient(Protocol):
         """Return a unique client ID for this client."""
         ...
     
-    def on_serial_data(self, code, decoded) -> bool:
+    def on_serial_data(self, decoded) -> bool:
         """Handle incoming serial data. Return True if the data was handled, False otherwise."""
         ...
     
@@ -28,7 +28,7 @@ class SerialInterface:
         else:
             self.ser = None  # for testing without actual serial port
         self.buffer = bytearray()
-        self.clients = []
+        self.clients = {}
         self.logger = utils.get_logger(self)
         self.continue_reading = True
         
@@ -37,12 +37,12 @@ class SerialInterface:
         """Stop the main loop for reading from the serial port."""
         self.continue_reading = False
     
-    def register_client(self, client: SerialClient) -> None:
+    def register_client(self, client: SerialClient, code: int) -> None:
         """
         Register a client to receive data from the serial interface.
         """
         self.logger.debug(f"Registering client with id {client.get_client_id()}...")
-        self.clients.append(client)
+        self.clients[code] = client
         
         
     def write_raw(self, data: bytes) -> None:
@@ -91,11 +91,12 @@ class SerialInterface:
                         code = int.from_bytes(decoded[0:2], "little", signed=False)
 
                         # notify clients
-                        handeled = False
-                        for clients in self.clients:
-                            res = clients.on_serial_data(code, decoded)
-                            handeled = handeled or res
-                        if not handeled:
+                        handled = False                        
+                        client = self.clients.get(code)
+                        if client is not None:
+                            handled = client.on_serial_data(decoded)                        
+                            
+                        if not handled:
                             self.logger.warning(f"Data of client with code {code} was not handled by any client.")
 
                     except Exception as e:

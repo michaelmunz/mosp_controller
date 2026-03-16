@@ -575,3 +575,28 @@
 1773665279: New client connected from 172.17.0.1:39588 as Platform (p2, c1, k60).
 1773665280: Client Platform closed its connection.
 1773665280: Client IMU closed its connection.
+1773665510: New connection from 172.17.0.1:35320 on port 1883.
+1773665510: New client connected from 172.17.0.1:35320 as IMU (p2, c1, k60).
+1773665510: New connection from 172.17.0.1:35332 on port 1883.
+1773665510: New client connected from 172.17.0.1:35332 as Platform (p2, c1, k60).
+1773665511: Client Platform closed its connection.
+1773665511: Client IMU closed its connection.
+1773665610: New connection from 172.17.0.1:43540 on port 1883.
+1773665610: New connection from 172.17.0.1:43556 on port 1883.
+1773665610: New client connected from 172.17.0.1:43540 as IMU (p2, c1, k60).
+1773665610: New client connected from 172.17.0.1:43556 as Platform (p2, c1, k60).
+1773665610: New connection from 172.17.0.1:43568 on port 1883.
+1773665610: New client connected from 172.17.0.1:43568 as Controller (p2, c1, k60).
+1773665667: Client Controller closed its connection.
+1773665667: Client Platform closed its connection.
+1773665667: Client IMU closed its connection.
+1773665670: New connection from 172.17.0.1:48086 on port 1883.
+1773665670: New client connected from 172.17.0.1:48086 as IMU (p2, c1, k60).
+1773665670: New connection from 172.17.0.1:48090 on port 1883.
+1773665670: New client connected from 172.17.0.1:48090 as Platform (p2, c1, k60).
+1773665670: New connection from 172.17.0.1:48098 on port 1883.
+1773665670: New client connected from 172.17.0.1:48098 as Controller (p2, c1, k60).
+1773665692: Saving in-memory database to /mosquitto/data/mosquitto.db.
+1773666089: Client IMU closed its connection.
+1773666089: Client Platform closed its connection.
+1773666089: Client Controller closed its connection.

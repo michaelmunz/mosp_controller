@@ -28,29 +28,71 @@ class MQTTData(BaseModel):
 
 class SensorData(MQTTData):       
     timestamp: int
+    code: int
 
 
 class ControlCommand(MQTTData):    
-    timestamp: int
+    timestamp: int    
 
 #######
-# Below are some specific data classes for our use case. They can be extended as needed.
+# Below are some specific data classes. They can be extended as needed.
 #######
 
 class PlatformFrequencyCommand(ControlCommand):       
     frequency: int  # in Hz    
     
     @staticmethod
-    def to_bytes(command: 'PlatformFrequencyCommand', id: int) -> bytes:        
+    def to_bytes(command: 'PlatformFrequencyCommand', code: int) -> bytes:        
+        code_bytes = code.to_bytes(2, "little", signed=False)
         freq = command.frequency    
-        freq_bytes = freq.to_bytes(2, "little", signed=False)
-        id_bytes = id.to_bytes(2, "little", signed=False)
+        freq_bytes = freq.to_bytes(2, "little", signed=False)        
         data = bytearray([])
-        data.extend(id_bytes)
+        data.extend(code_bytes)
         data.extend(freq_bytes)
         return data
     
     
+class MotorCommand(ControlCommand):       
+    pwm: int  # PWM value
+    clockwise: bool
+    
+    @staticmethod
+    def to_bytes(command: 'MotorCommand', code: int) -> bytes:        
+        code_bytes = code.to_bytes(2, "little", signed=False)
+        pwm = command.pwm
+        
+        if command.clockwise:
+            pwm |= 0x8000  # Set the highest bit to indicate clockwise rotation
+        pwm_bytes = pwm.to_bytes(1, "little", signed=False)
+        data = bytearray([])
+        data.extend(code_bytes)
+        data.extend(pwm_bytes)
+        return data
+    
+    
+    
+class DistanceData(SensorData):
+    distance_mm: int
+    
+    @staticmethod
+    def from_bytes(bytes_data: bytes) -> 'DistanceData':
+        code = int.from_bytes(bytes_data[0:2], "little", signed=False)       
+        timestamp = int.from_bytes(bytes_data[2:6], "little", signed=False)
+        dist_mm = int(int.from_bytes(bytes_data[6:10], "little", signed=False)*10/58) # convert to mm
+        return DistanceData(timestamp=timestamp, distance_mm=dist_mm, code=code)
+    
+    
+    
+class RotationData(SensorData):
+    rpm: int
+    
+    @staticmethod
+    def from_bytes(bytes_data: bytes) -> 'RotationData':
+        code = int.from_bytes(bytes_data[0:2], "little", signed=False)       
+        timestamp = int.from_bytes(bytes_data[2:6], "little", signed=False)        
+        rpm = int.from_bytes(bytes_data[6:10], "little", signed=False)
+        return RotationData(timestamp=timestamp, rpm=rpm, code=code)
+
 class IMUData(SensorData):    
     ax: int
     ay: int
@@ -58,19 +100,34 @@ class IMUData(SensorData):
     
     
     @staticmethod
-    def from_bytes(bytes_data: bytes) -> 'IMUData':        
+    def from_bytes(bytes_data: bytes) -> 'IMUData':
+        code = int.from_bytes(bytes_data[0:2], "little", signed=False)       
         timestamp = int.from_bytes(bytes_data[2:6], "little", signed=False)
         # IMU measurements
         ax_val = int.from_bytes(bytes_data[6:8], "little", signed=True)
         ay_val = int.from_bytes(bytes_data[8:10], "little", signed=True)
         az_val = int.from_bytes(bytes_data[10:12], "little", signed=True)
-        return IMUData(timestamp=timestamp, ax=ax_val, ay=ay_val, az=az_val)
+        return IMUData(timestamp=timestamp, ax=ax_val, ay=ay_val, az=az_val, code=code)
 
 
-cc1 = ControlCommand(timestamp=123456789)
 
-cc1_json = cc1.to_json()
-print(f"ControlCommand as JSON: {cc1_json}")
-cc2 = ControlCommand.from_json(cc1_json)
-print(f"ControlCommand from JSON: {cc2}")
+class UltrasonicData(SensorData):
+    tof_us: int
+    
+    @staticmethod
+    def from_bytes(bytes_data: bytes) -> 'UltrasonicData':
+        code = int.from_bytes(bytes_data[0:2], "little", signed=False)       
+        timestamp = int.from_bytes(bytes_data[2:6], "little", signed=False)
+        tof_us = int.from_bytes(bytes_data[6:10], "little", signed=False)
+        return UltrasonicData(timestamp=timestamp, tof_us=tof_us, code=code)
+
+
+
+if __name__ == "__main__":
+    cc1 = ControlCommand(timestamp=123456789)
+
+    cc1_json = cc1.to_json()
+    print(f"ControlCommand as JSON: {cc1_json}")
+    cc2 = ControlCommand.from_json(cc1_json)
+    print(f"ControlCommand from JSON: {cc2}")
 

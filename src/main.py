@@ -5,10 +5,14 @@ from time import sleep
 import docker
 from controller import Controller
 from sensors.imu import IMU
+from sensors.ultrasonic import Ultrasonic
 from serial_interface.serial_interface import SerialInterface
 import sys
 from collections import deque
 from actors.platform import PlatformActor
+from actors.motor import MotorActor
+from sensors.rotations import Rotations
+from sensors.ir_distance import IRDistance
 
 
 def main():
@@ -58,10 +62,23 @@ def main():
     serial = SerialInterface(port=port, baudrate=115200, timeout=1)
     
 
-    logger.debug("Registering sensors...")
-    imu = IMU(serial, sensor_id="IMU")
+    logger.debug("Creating sensors...")
     
-    platform = PlatformActor(serial)
+    imu = IMU(serial, sensor_id="imu", code = 0x00B4)
+    rotations_left = Rotations(serial, sensor_id="rotations_left", code=0x635)
+    rotations_right = Rotations(serial, sensor_id="rotations_right", code=0x630)
+    
+    
+    ir_distance = IRDistance(serial, sensor_id="ir_distance", code=0x00B5)
+    us_distance = Ultrasonic(serial, sensor_id="ultrasonic", code=0x601)
+    
+    
+    logger.debug("Creating actors...")
+    
+    platform = PlatformActor(serial, client_id="platform", code=0x063)
+    
+    motor_left = MotorActor(serial, client_id="motor_left", code=0x200)
+    motor_right = MotorActor(serial, client_id="motor_right", code=0x201)
     
     serial.start_reading()
     
@@ -83,19 +100,6 @@ def main():
         pass
     
 
-
-"""
-
-# --- Entfernung ---
-if code == 0x0601:
-    dist = int.from_bytes(decoded[6:10], "little", signed=True)
-    print("Entfernung in cm", dist/58)
-
-# --- Drehzahl ---
-if code == 0x0630:
-    rev = int.from_bytes(decoded[6:10], "little", signed=True)
-    print("Drehzahl rechts", rev)
-"""
                             
 
 if __name__ == "__main__":

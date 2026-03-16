@@ -1,14 +1,13 @@
-import logging
 import typing
 from mqtt.mqtt_data import ControlCommand, PlatformFrequencyCommand
 from actors.base_actor import Actor
-from serial_interface.cobs import calculate_checksum, cobs_encode
 import utils
 
 class PlatformActor(Actor):
-    def __init__(self, serial_interface):
-        super().__init__(serial_interface, 'Platform', topics_to_subscribe=["/commands/platform/frequency"])        
-        self.ACTOR_ID_UC = 0x63  # unique ID for this actor
+    def __init__(self, serial_interface, code: int, client_id: str):
+        super().__init__(serial_interface, client_id, topics_to_subscribe=[f"/commands/general/{client_id}"])        
+        self.code = code
+
         self.logger = utils.get_logger(self)
         
     
@@ -18,7 +17,7 @@ class PlatformActor(Actor):
             self.logger.debug(f"Received PlatformFrequencyCommand: {command.frequency} Hz")
             
             # convert the command to bytes (e.g., using cobs encoding)            
-            byte_data = PlatformFrequencyCommand.to_bytes(command, id=self.ACTOR_ID_UC)
+            byte_data = PlatformFrequencyCommand.to_bytes(command, code=self.code)
             
             # send the command to the device via serial interface
             self.send_to_serial(byte_data)            

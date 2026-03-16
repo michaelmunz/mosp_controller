@@ -1,0 +1,33 @@
+import typing
+from mqtt.mqtt_data import ControlCommand, MotorCommand
+from actors.base_actor import Actor
+import utils
+
+class MotorActor(Actor):
+    def __init__(self, serial_interface, code: int, client_id: str):
+        super().__init__(serial_interface, client_id, topics_to_subscribe=[f"/commands/motor/{client_id}"])        
+        self.code = code
+        self.logger = utils.get_logger(self)
+        
+    
+    def on_command(self, command: ControlCommand) -> bool: 
+        if isinstance(command, MotorCommand) == True:
+            command = typing.cast(MotorCommand, command)
+            self.logger.debug(f"Received MotorCommand: {command.pwm}, {command.clockwise}")
+            
+            # convert the command to bytes (e.g., using cobs encoding)            
+            byte_data = MotorCommand.to_bytes(command, code=self.code)
+            
+            # send the command to the device via serial interface
+            self.send_to_serial(byte_data)            
+                    
+            return True
+        else:
+            return False
+        
+        
+            
+            
+            
+    # write initial command to device (if needed)
+    #serial.write(b"\x02\x63\x02\x28\x02\x8B\x00")
