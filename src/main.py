@@ -27,7 +27,7 @@ def main():
     pythonpath =  path_cwd + r"\.env\Scripts\python"
     logger.debug(f"Using python interpreter at {pythonpath}")
     
-    USE_DOCKERIZED = FALSE
+    USE_DOCKERIZED = False
     if USE_DOCKERIZED:
         logger.debug("Starting the mosquitto broker (if not already running)...")
         # start (dockerized) mosquitto broker
