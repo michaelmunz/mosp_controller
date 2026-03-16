@@ -1,33 +1,34 @@
-from sensors.sensor import Sensor
-from mqtt_sensor_client import MQTTSensorClient
-from data import MQTTData, IMUData
+import logging
+import utils
+from sensors.base_sensor import Sensor
+from mqtt.mqtt_data import IMUData
 
 class IMU(Sensor):
-    def __init__(self, serial_interface, client_id):
-        super().__init__(serial_interface, client_id)                
-        self.start_tick = None                
+    def __init__(self, serial_interface, sensor_id):
+        super().__init__(serial_interface, sensor_id, ["/sensors/imu/"])                
+        self.start_tick = None             
+        self.logger = utils.get_logger(self)
         
         
 
-    def on_sensor_data(self, code, decoded):
+    def on_serial_data(self, code: int, decoded: bytes) -> bool:
         if code == 0x00B4:
-            # timestamp (STM32 HAL_GetTick)
-            timestamp = int.from_bytes(decoded[2:6], "little", signed=False)
-
+            
+            imu_data = IMUData.from_bytes(decoded)
+            timestamp = imu_data.timestamp
+            
             if self.start_tick is None:
                 self.start_tick = timestamp
             t = (timestamp - self.start_tick) / 1000.0  # seconds
 
-            # IMU measurements
-            ax_val = int.from_bytes(decoded[6:8], "little", signed=True)
-            ay_val = int.from_bytes(decoded[8:10], "little", signed=True)
-            az_val = int.from_bytes(decoded[10:12], "little", signed=True)
 
-            print(f"t={t:.3f}s  ax={ax_val}  ay={ay_val}  az={az_val}")
+            self.logger.debug(f"t={t:.3f}s  ax={imu_data.ax}  ay={imu_data.ay}  az={imu_data.az}")
             
-            # use the original timestamp for transmitting the sensor data
-            data = IMUData(client_id, timestamp=timestamp, ax=ax_val, ay=ay_val, az=az_val)
-            self.mqtt_client.publish("/sensors/imu/data", data)
+            # use the original timestamp for transmitting the sensor data            
+            self.mqtt_publisher.publish("/sensors/imu/data", imu_data)
+            return True
+        else:
+            return False
             
 
             

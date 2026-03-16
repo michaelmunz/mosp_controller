@@ -1,54 +1,31 @@
-import paho.mqtt.client as mqtt
 import logging
-from data import SensorData, ControlCommand, MQTTData
-from typing import cast
+import typing
 
-class Controller:
-    
-    def __init__(self):
-        
-        self.client = mqtt.Client(client_id="main_controller", callback_api_version=mqtt.CallbackAPIVersion.VERSION2)
-        self.client.on_connect = self.on_connect
-        self.client.on_message = self.on_message
+from mqtt.mqtt_client import BasicMQTTClient
+from mqtt.mqtt_data import PlatformFrequencyCommand, MQTTData
+import utils
 
-        host = "localhost"
-        port = 1883
-        # below keep_alive might be considered a bit too long.
-        keepalive = 60
-        self.client.connect(host, port, keepalive)
+class Controller(BasicMQTTClient):
+    def __init__(self, client_id: str, topics_to_subscribe: typing.List[str]= []):
+        super().__init__(client_id, topics_to_subscribe)
+        self.logger = utils.get_logger(self)
+                
+    def on_mqtt_data(self, data: MQTTData) -> None:
+        """ The callback for when a message (command) is received from the broker"""
+        self.logger.debug(f"Received: {data.classname}")
+        # we can ignore any received messages in the controller for now, since the controller is only used to send commands to the platform.
+        return 
         
-    # The callback for when the client receives a CONNACK response from the server.
-    def on_connect(self, client, userdata, flags, reason_code, properties):
-        logging.debug(f"Connected with result code {reason_code}")
-        # Subscribing in on_connect() means that if we lose the connection and
-        # reconnect then subscriptions will be renewed.   
-        self.client.subscribe("data/sensor_sim/#")
-
-    # The callback for when a PUBLISH message is received from the server.
-    def on_message(self, client, userdata, msg):
-        payload: str = msg.payload.decode('utf-8')
-        logging.debug(f"Received: {msg.timestamp} - {msg.topic} - {payload}")       
+    def set_platform_frequency(self, frequency: int) -> None:
+        """Set the platform frequency by sending a command via MQTT"""
+        # create a command object (e.g., PlatformFrequencyCommand) and publish it to the appropriate MQTT topic
+        # get current timestamp in milliseconds       
+        
+        timestamp = utils.get_current_timestamp()
+        
+        command = PlatformFrequencyCommand(timestamp=timestamp, frequency=frequency)
+        self.logger.debug(f"Setting platform frequency command: {frequency} Hz")
+        
+        self.publish('/commands/platform/frequency', command, retain=True)
         
         
-        mqtt_data = MQTTData.from_json(payload)
-        
-        if isinstance(mqtt_data, SensorData):
-            data = cast(SensorData, mqtt_data)
-            logging.debug("Now we react and control...")
-            ctrl = ControlCommand(command="set_temp", value=data.temperature - 1.0)
-            self.client.publish("control/main_controller", ctrl.to_json())
-            
-def main() -> None:
-    logging.debug("Starting basic receiver...")
-    mqtt_client = Controller()
-    
-    logging.debug("Looping forever...")
-    mqtt_client.client.loop_forever()
-    #mqtt_client.loop_start()
-    
-    #while True:
-            
-    
-if __name__ == "__main__":
-    logging.basicConfig(level=logging.DEBUG)
-    main()

@@ -1,0 +1,110 @@
+import logging
+from threading import Thread
+from typing import Union
+from typing import Protocol
+import serial 
+from serial_interface.cobs import cobs_decode, cobs_encode
+import utils
+
+class SerialClient(Protocol):
+    def get_client_id(self) -> str:
+        """Return a unique client ID for this client."""
+        ...
+    
+    def on_serial_data(self, code, decoded) -> bool:
+        """Handle incoming serial data. Return True if the data was handled, False otherwise."""
+        ...
+    
+
+class SerialInterface:
+    def __init__(self, port: Union[str, None], baudrate: int, timeout: float):
+        
+        if port is not None:
+            self.ser = serial.Serial(
+                port=port,
+                baudrate=baudrate,
+                timeout=timeout
+            )
+        else:
+            self.ser = None  # for testing without actual serial port
+        self.buffer = bytearray()
+        self.clients = []
+        self.logger = utils.get_logger(self)
+        self.continue_reading = True
+        
+    
+    def stop_reading(self) -> None:
+        """Stop the main loop for reading from the serial port."""
+        self.continue_reading = False
+    
+    def register_client(self, client: SerialClient) -> None:
+        """
+        Register a client to receive data from the serial interface.
+        """
+        self.logger.debug(f"Registering client with id {client.get_client_id()}...")
+        self.clients.append(client)
+        
+        
+    def write_raw(self, data: bytes) -> None:
+        """Write raw bytes to the serial port.
+        """
+        if self.ser is not None:
+            self.ser.write(data)
+        
+    def read_raw(self, size: int = 1) -> bytes:
+        """ Read raw bytes from the serial port.
+        """
+        if self.ser is not None:
+            return self.ser.read(size)
+        else:
+            return b''
+
+    def encode_and_write(self, data: bytes) -> None:
+        encoded = cobs_encode(data)
+        self.write_raw(encoded + b'\x00')  # COBS-Frame mit 0 als Endekennung
+    
+    
+    def start_reading(self) -> Thread:
+        """Start the main loop to read and decode incoming data from the serial port."""
+        self.logger.info("Starting to read from serial port...")
+        
+        thread = Thread(target=self.read_and_decode, daemon=True)
+        thread.start()
+        
+        return thread
+        
+        
+    
+    def read_and_decode(self) -> None:
+        buffer = bytearray()
+        # start time (for timestamping IMU data)
+        start_tick = None
+        while (self.continue_reading):
+            byte = self.read_raw(1)
+            if not byte:
+                continue
+
+            if byte == b'\x00':  # Frame-Ende
+                if buffer:
+                    try:
+                        decoded = cobs_decode(buffer)
+                        code = int.from_bytes(decoded[0:2], "little", signed=False)
+
+                        # notify clients
+                        handeled = False
+                        for clients in self.clients:
+                            res = clients.on_serial_data(code, decoded)
+                            handeled = handeled or res
+                        if not handeled:
+                            self.logger.warning(f"Data of client with code {code} was not handled by any client.")
+
+                    except Exception as e:
+                        self.logger.error("Decoding error: %s", e)
+
+                # clear buffer for next frame
+                buffer.clear()
+
+            else:
+                buffer.extend(byte)
+                
+        self.logger.info("Stopped reading from serial port.")

@@ -1,33 +1,40 @@
 import logging
 import os
+from time import sleep
 
 import docker
-from serial_interface import serial_interface
+from controller import Controller
+from sensors.imu import IMU
+from serial_interface.serial_interface import SerialInterface
 import sys
 from collections import deque
-from actors.plattform import PlattformActor
+from actors.platform import PlatformActor
 
 
 def main():
     logging.basicConfig(level=logging.DEBUG)
     
+    logger = logging.getLogger(__name__)
+    logger.debug("Starting main controller...")
+    
     path_cwd = os.getcwd()    
     path_cwd = os.path.abspath(path_cwd)
     
     pythonpath =  path_cwd + r"\.env\Scripts\python"
-    logging.debug(f"Using python interpreter at {pythonpath}")
+    logger.debug(f"Using python interpreter at {pythonpath}")
     
-
+    
+    logger.debug("Starting the mosquitto broker (if not already running)...")
     # start (dockerized) mosquitto broker
     client = docker.from_env()
     # get list of running containers with eclipse-mosquitto as base image
     containers = client.containers.list(filters={'ancestor': 'eclipse-mosquitto', 'status': 'running'})
 
-    
+    logger.debug(f"Found {len(containers)} running broker(s)...")
 
     # check if broker is already running
     if not containers:
-        logging.debug("Starting broker...")
+        logger.debug("Starting broker...")
         
         broker = client.containers.run(image="eclipse-mosquitto",
                             volumes=[path_cwd + "/mosquitto/config:/mosquitto/config",
@@ -40,44 +47,55 @@ def main():
                             name="mqtt_broker"
                             )
     else:
-        logging.debug("Broker already running...")
+        logger.debug("Broker is already running...")
 
 
-    # start serial interface
+    # start serial interface for Raspi UART (GPIO RX/TX)    
     
-    # Raspi UART (GPIO RX/TX)    
-    serial = serial_interface(port="/dev/ttyAMA0", baudrate=115200, timeout=1)
+    port = "/dev/ttyAMA0"
+    port = None # for testing without actual serial device
+    logger.debug(f"Opening serial interface on port {port}...")
+    serial = SerialInterface(port=port, baudrate=115200, timeout=1)
+    
 
-
-
-
-    serial.set_sensor()
-    serial.start_reading()
-
-
+    logger.debug("Registering sensors...")
+    imu = IMU(serial, sensor_id="IMU")
+    
     platform = PlatformActor(serial)
     
+    serial.start_reading()
     
-
+    
+    controller = Controller("Controller")
+    
+    while(not controller.is_connected()):
+        logger.debug("Waiting for MQTT connection...")
+        sleep(1)
+    
+    controller.set_platform_frequency(120)
+    
     # Beispiel-Kommando an dein Gerät
 
     # TODO: write command to device via sensor and encode via cobs
     #serial_reader.write(b"\x02\x63\x04\x90\x01\xF4\x00")
 
+    while(True):
+        pass
+    
 
 
+"""
 
+# --- Entfernung ---
+if code == 0x0601:
+    dist = int.from_bytes(decoded[6:10], "little", signed=True)
+    print("Entfernung in cm", dist/58)
 
-                            # --- Entfernung ---
-                            if code == 0x0601:
-                                dist = int.from_bytes(decoded[6:10], "little", signed=True)
-                                print("Entfernung in cm", dist/58)
-
-                            # --- Drehzahl ---
-                            if code == 0x0630:
-                                rev = int.from_bytes(decoded[6:10], "little", signed=True)
-                                print("Drehzahl rechts", rev)
-
+# --- Drehzahl ---
+if code == 0x0630:
+    rev = int.from_bytes(decoded[6:10], "little", signed=True)
+    print("Drehzahl rechts", rev)
+"""
                             
 
 if __name__ == "__main__":
