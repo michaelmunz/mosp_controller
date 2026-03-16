@@ -27,31 +27,32 @@ def main():
     pythonpath =  path_cwd + r"\.env\Scripts\python"
     logger.debug(f"Using python interpreter at {pythonpath}")
     
-    
-    logger.debug("Starting the mosquitto broker (if not already running)...")
-    # start (dockerized) mosquitto broker
-    client = docker.from_env()
-    # get list of running containers with eclipse-mosquitto as base image
-    containers = client.containers.list(filters={'ancestor': 'eclipse-mosquitto', 'status': 'running'})
+    USE_DOCKERIZED = FALSE
+    if USE_DOCKERIZED:
+        logger.debug("Starting the mosquitto broker (if not already running)...")
+        # start (dockerized) mosquitto broker
+        client = docker.from_env()
+        # get list of running containers with eclipse-mosquitto as base image
+        containers = client.containers.list(filters={'ancestor': 'eclipse-mosquitto', 'status': 'running'})
 
-    logger.debug(f"Found {len(containers)} running broker(s)...")
+        logger.debug(f"Found {len(containers)} running broker(s)...")
 
-    # check if broker is already running
-    if not containers:
-        logger.debug("Starting broker...")
-        
-        broker = client.containers.run(image="eclipse-mosquitto",
-                            volumes=[path_cwd + "/mosquitto/config:/mosquitto/config",
-                                    path_cwd + "/mosquitto/data:/mosquitto/data",
-                                    path_cwd + "/mosquitto/log:/mosquitto/log"],
-                            ports={"1883": 1883},
-                            remove=True,
-                            stdin_open=False,
-                            detach=True,
-                            name="mqtt_broker"
-                            )
-    else:
-        logger.debug("Broker is already running...")
+        # check if broker is already running
+        if not containers:
+            logger.debug("Starting broker...")
+            
+            broker = client.containers.run(image="eclipse-mosquitto",
+                                volumes=[path_cwd + "/mosquitto/config:/mosquitto/config",
+                                        path_cwd + "/mosquitto/data:/mosquitto/data",
+                                        path_cwd + "/mosquitto/log:/mosquitto/log"],
+                                ports={"1883": 1883},
+                                remove=True,
+                                stdin_open=False,
+                                detach=True,
+                                name="mqtt_broker"
+                                )
+        else:
+            logger.debug("Broker is already running...")
 
 
     # start serial interface for Raspi UART (GPIO RX/TX)    
