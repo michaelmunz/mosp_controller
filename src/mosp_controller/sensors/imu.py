@@ -1,6 +1,6 @@
-import utils
-from sensors.base_sensor import Sensor
-from mqtt.mqtt_data import IMUData
+import mosp_controller.utils as utils
+from mosp_controller.sensors.base_sensor import Sensor
+from mosp_controller.mqtt.mqtt_data import IMUData
 
 class IMU(Sensor):
     def __init__(self, serial_interface, sensor_id: str, code: int):

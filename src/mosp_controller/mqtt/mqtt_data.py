@@ -129,12 +129,11 @@ class UltrasonicData(SensorData):
         return UltrasonicData(timestamp=timestamp, tof_us=tof_us, code=code)
 
 
-
 if __name__ == "__main__":
+    # Example usage
     cc1 = ControlCommand(timestamp=123456789)
 
     cc1_json = cc1.to_json()
     print(f"ControlCommand as JSON: {cc1_json}")
     cc2 = ControlCommand.from_json(cc1_json)
     print(f"ControlCommand from JSON: {cc2}")
-

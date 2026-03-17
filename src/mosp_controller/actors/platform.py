@@ -1,7 +1,7 @@
 import typing
-from mqtt.mqtt_data import ControlCommand, PlatformFrequencyCommand
-from actors.base_actor import Actor
-import utils
+from ..mqtt.mqtt_data import ControlCommand, PlatformFrequencyCommand
+from ..actors.base_actor import Actor
+from .. import utils as utils
 
 class PlatformActor(Actor):
     def __init__(self, serial_interface, code: int, client_id: str):

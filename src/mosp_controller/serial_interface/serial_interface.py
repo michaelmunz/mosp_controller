@@ -1,10 +1,9 @@
-import logging
 from threading import Thread
 from typing import Union
 from typing import Protocol
 import serial 
-from serial_interface.cobs import calculate_checksum, cobs_decode, cobs_encode, verify_checksum
-import utils
+from .cobs import calculate_checksum, cobs_decode, cobs_encode, verify_checksum
+from .. import utils as utils
 
 class SerialClient(Protocol):
     def get_client_id(self) -> str:

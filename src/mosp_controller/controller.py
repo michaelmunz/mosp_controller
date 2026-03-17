@@ -1,9 +1,9 @@
 import logging
 import typing
 
-from mqtt.mqtt_client import BasicMQTTClient
-from mqtt.mqtt_data import PlatformFrequencyCommand, MQTTData
-import utils
+from mosp_controller.mqtt.mqtt_client import BasicMQTTClient
+from mosp_controller.mqtt.mqtt_data import PlatformFrequencyCommand, MQTTData
+import mosp_controller.utils as utils
 
 class Controller(BasicMQTTClient):
     def __init__(self, client_id: str, topics_to_subscribe: typing.List[str]= []):

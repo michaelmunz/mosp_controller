@@ -1,14 +1,14 @@
 # base class for Sensor
 
 
-import utils
+from .. import utils as utils
 import typing
-from mqtt.mqtt_data import MQTTData
+from ..mqtt.mqtt_data import MQTTData
 from abc import ABC, abstractmethod
-from mqtt.mqtt_client import BasicMQTTClient
-from mqtt.mqtt_data import MQTTData
+from ..mqtt.mqtt_client import BasicMQTTClient
+from ..mqtt.mqtt_data import MQTTData
 
-from serial_interface.serial_interface import SerialInterface
+from ..serial_interface.serial_interface import SerialInterface
 
 
 

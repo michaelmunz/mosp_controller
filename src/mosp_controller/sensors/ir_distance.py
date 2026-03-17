@@ -1,6 +1,6 @@
-import utils
-from sensors.base_sensor import Sensor
-from mqtt.mqtt_data import DistanceData
+from .. import utils as utils
+from ..sensors.base_sensor import Sensor
+from ..mqtt.mqtt_data import DistanceData
 
 class IRDistance(Sensor):
     def __init__(self, serial_interface, sensor_id, code):
@@ -10,8 +10,7 @@ class IRDistance(Sensor):
         
         
 
-    def on_serial_data(self, decoded: bytes) -> bool:
-                    
+    def on_serial_data(self, decoded: bytes) -> bool:                    
         distance_data = DistanceData.from_bytes(decoded)
         timestamp = distance_data.timestamp
         

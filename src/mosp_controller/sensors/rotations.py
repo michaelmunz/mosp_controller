@@ -1,8 +1,8 @@
-import utils
-from sensors.base_sensor import Sensor
-from mqtt.mqtt_data import UltrasonicData
+from .. import utils as utils
+from ..sensors.base_sensor import Sensor
+from ..mqtt.mqtt_data import RotationData
 
-class Ultrasonic(Sensor):
+class Rotations(Sensor):
     def __init__(self, serial_interface, sensor_id: str, code: int):
         super().__init__(serial_interface, sensor_id, code)                
         self.code = code        
@@ -11,19 +11,19 @@ class Ultrasonic(Sensor):
         
         
 
-    def on_serial_data(self, decoded: bytes) -> bool:        
-        us_data = UltrasonicData.from_bytes(decoded)
-        timestamp = us_data.timestamp
+    def on_serial_data(self, decoded: bytes) -> bool:
+        rot_data = RotationData.from_bytes(decoded)
+        timestamp = rot_data.timestamp
         
         if self.start_tick is None:
             self.start_tick = timestamp
         t = (timestamp - self.start_tick) / 1000.0  # seconds
 
 
-        self.logger.debug(f"t={t:.3f}s  tof_us={us_data.tof_us}")
+        self.logger.debug(f"t={t:.3f}s, rpm={rot_data.rpm}")
         
         # use the original timestamp for transmitting the sensor data            
-        self.mqtt_publisher.publish(f"/sensors/distance/{self.get_client_id()}", us_data)
+        self.mqtt_publisher.publish(f"/sensors/rotations/{self.get_client_id()}", rot_data)
         return True
             
 

@@ -3,17 +3,25 @@ import os
 from time import sleep
 
 import docker
-from controller import Controller
-from sensors.imu import IMU
-from sensors.ultrasonic import Ultrasonic
-from serial_interface.serial_interface import SerialInterface
+from mosp_controller.controller import Controller
+from mosp_controller.sensors.imu import IMU
+from mosp_controller.sensors.ultrasonic import Ultrasonic
+from mosp_controller.serial_interface.serial_interface import SerialInterface
 import sys
 from collections import deque
-from actors.platform import PlatformActor
-from actors.motor import MotorActor
-from sensors.rotations import Rotations
-from sensors.ir_distance import IRDistance
+from mosp_controller.actors.platform import PlatformActor
+from mosp_controller.actors.motor import MotorActor
+from mosp_controller.sensors.rotations import Rotations
+from mosp_controller.sensors.ir_distance import IRDistance
 
+
+TEST_ON_WINDOWS = True
+TEST_ON_WINDOWS = False
+
+if TEST_ON_WINDOWS:
+    USE_DOCKERIZED = True
+else:
+    USE_DOCKERIZED = False
 
 def main():
     logging.basicConfig(level=logging.DEBUG)
@@ -27,8 +35,8 @@ def main():
     pythonpath =  path_cwd + r"\.env\Scripts\python"
     logger.debug(f"Using python interpreter at {pythonpath}")
     
-    USE_DOCKERIZED = False
-    if USE_DOCKERIZED:
+    
+    if TEST_ON_WINDOWS:
         logger.debug("Starting the mosquitto broker (if not already running)...")
         # start (dockerized) mosquitto broker
         client = docker.from_env()
@@ -57,8 +65,11 @@ def main():
 
     # start serial interface for Raspi UART (GPIO RX/TX)    
     
-    port = "/dev/ttyAMA0"
-    port = None # for testing without actual serial device
+    if TEST_ON_WINDOWS:
+        port = None # for testing without actual serial device
+    else: 
+        port = "/dev/ttyAMA0"
+    
     logger.debug(f"Opening serial interface on port {port}...")
     serial = SerialInterface(port=port, baudrate=115200, timeout=1)
     

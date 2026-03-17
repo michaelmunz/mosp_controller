@@ -1,7 +1,7 @@
 import typing
-from mqtt.mqtt_data import ControlCommand, MotorCommand
-from actors.base_actor import Actor
-import utils
+from ..mqtt.mqtt_data import ControlCommand, MotorCommand
+from ..actors.base_actor import Actor
+from .. import utils as utils
 
 class MotorActor(Actor):
     def __init__(self, serial_interface, code: int, client_id: str):
