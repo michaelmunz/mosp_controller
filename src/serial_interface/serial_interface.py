@@ -3,7 +3,7 @@ from threading import Thread
 from typing import Union
 from typing import Protocol
 import serial 
-from serial_interface.cobs import cobs_decode, cobs_encode
+from serial_interface.cobs import calculate_checksum, cobs_decode, cobs_encode, verify_checksum
 import utils
 
 class SerialClient(Protocol):
@@ -60,8 +60,13 @@ class SerialInterface:
             return b''
 
     def encode_and_write(self, data: bytes) -> None:
+        # first calculate checksum and append to data
+        cs = calculate_checksum(data)
+        data = data + bytes([cs])  # append checksum as last byte
+
         encoded = cobs_encode(data)
-        self.write_raw(encoded + b'\x00')  # COBS-Frame mit 0 als Endekennung
+        
+        self.write_raw(encoded)  # COBS-Frame mit 0 als Endekennung
     
     
     def start_reading(self) -> Thread:
@@ -84,11 +89,18 @@ class SerialInterface:
             if not byte:
                 continue
 
-            if byte == b'\x00':  # Frame-Ende
+            if byte == b'\x00':  # end-of-frame marker (will not part of the COBS-package)
                 if buffer:
                     try:
                         decoded = cobs_decode(buffer)
                         code = int.from_bytes(decoded[0:2], "little", signed=False)
+                        
+                        checksum = int.from_bytes(decoded[-1:], "little", signed=False)
+                        checksum_correct = verify_checksum(decoded)
+                        if not checksum_correct:
+                            self.logger.warning(f"Checksum mismatch for code {code}. Received checksum: {checksum}, calculated checksum: {calculate_checksum(decoded[:-1])}. Discarding data.")
+                            buffer.clear()
+                            continue
 
                         # notify clients
                         handled = False                        

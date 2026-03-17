@@ -38,6 +38,9 @@ class ControlCommand(MQTTData):
 # Below are some specific data classes. They can be extended as needed.
 #######
 
+
+### Commands (TO serial)
+
 class PlatformFrequencyCommand(ControlCommand):       
     frequency: int  # in Hz    
     
@@ -71,6 +74,10 @@ class MotorCommand(ControlCommand):
     
     
     
+## Sensor Data (FROM serial)
+
+# each packet has the following structure:
+# [code (2 bytes)] [timestamp (4 bytes)] [data (variable length)] [checksum (1 byte)] [0x00 (1 byte)]
 class DistanceData(SensorData):
     distance_mm: int
     

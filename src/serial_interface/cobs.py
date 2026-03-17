@@ -1,27 +1,27 @@
 
-# --- COBS Decode Funktion ---
 @staticmethod
 def cobs_decode(data: bytes) -> bytes:
     output = bytearray()
     idx = 0
-    while idx < len(data):
+    eof = len(data)
+    # ignore the last byte if it's the end-of-frame marker
+    if(data and data[-1] == 0):
+        eof -= 1  
+    while idx < eof:
         code = data[idx]
         idx += 1
-        if code == 0 or idx + code - 1 > len(data) + 1:
+        if code == 0 or idx + code - 1 > eof + 1:
             raise ValueError("Ungültiges COBS-Frame wegen code")
         for i in range(code - 1):
-            if idx >= len(data):
+            if idx >= eof:
                 raise ValueError("Ungültiges COBS-Frame wegen Range")
             output.append(data[idx])
             idx += 1
-        if code < 0xFF and idx < len(data):
+        if code < 0xFF and idx < eof:
             output.append(0)
     return bytes(output)
 
 
-# --- COBS Decode Funktion ---
-
-# TODO: verify!
 @staticmethod
 def cobs_encode(data: bytes) -> bytes:
     output = bytearray()
@@ -35,10 +35,9 @@ def cobs_encode(data: bytes) -> bytes:
         output.extend(data[block_start:idx])
         if idx < len(data) and data[idx] == 0:
             idx += 1
-            
-    cs = calculate_checksum(output)
-    output.append(cs)
-    output.extend(b'\x00')  # end of frame
+    
+    # append end-of-frame marker        
+    output.extend(b'\x00')  
     return bytes(output)
 
 
@@ -48,10 +47,37 @@ def calculate_checksum(data: bytes) -> int:
     checksum = 0
     # TODO: verify!!
     for byte in data:
-        checksum ^= byte
+        checksum += byte
+    checksum = checksum % 256
     return checksum
 
 @staticmethod
-def verify_checksum(data: bytes, checksum: int) -> bool:
-    calculated_checksum = calculate_checksum(data)
-    return calculated_checksum == checksum
+def verify_checksum(package: bytes) -> bool:
+    calculated_checksum = calculate_checksum(package[:-1])
+    return calculated_checksum == package[-1]
+
+
+
+if __name__ == "__main__":
+    
+    # Test COBS encoding and decoding
+    original_data = b'\x01\x02\x00\x03\x04'
+            
+    print(f"Original: {original_data}")
+    encoded = cobs_encode(original_data)
+    print(f"Encoded: {encoded}")
+    decoded = cobs_decode(encoded[:-1])  
+    print(f"Decoded: {decoded}")
+    assert decoded == original_data, "Decoded data does not match original!"
+    
+    
+    # test checksum
+    
+    cs = calculate_checksum(original_data)
+    data = original_data + bytes([cs])  # append checksum as last byte
+
+    encoded = cobs_encode(data)
+    decoded = cobs_decode(encoded[:-1])  # remove end-of-frame marker before decoding
+    assert decoded[:-1] == original_data, "Decoded data does not match original!"
+
+    assert verify_checksum(decoded), "Checksum verification failed!"
