@@ -92,11 +92,6 @@ def main():
     
     controller.set_platform_frequency(120)
     
-    # Beispiel-Kommando an dein Gerät
-
-    # TODO: write command to device via sensor and encode via cobs
-    #serial_reader.write(b"\x02\x63\x04\x90\x01\xF4\x00")
-
     while(True):
         pass
     

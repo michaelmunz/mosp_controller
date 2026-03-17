@@ -63,11 +63,11 @@ if __name__ == "__main__":
     # Test COBS encoding and decoding
     original_data = b'\x01\x02\x00\x03\x04'
             
-    print(f"Original: {original_data}")
+    print(f"Original: {original_data.hex(' ')}")
     encoded = cobs_encode(original_data)
-    print(f"Encoded: {encoded}")
+    print(f"Encoded: {encoded.hex(' ')}")
     decoded = cobs_decode(encoded[:-1])  
-    print(f"Decoded: {decoded}")
+    print(f"Decoded: {decoded.hex(' ')}")
     assert decoded == original_data, "Decoded data does not match original!"
     
     
@@ -81,3 +81,11 @@ if __name__ == "__main__":
     assert decoded[:-1] == original_data, "Decoded data does not match original!"
 
     assert verify_checksum(decoded), "Checksum verification failed!"
+
+
+    encoded_data = b"\x02\x63\x02\x28\x02\x8B\x00"
+    decoded = cobs_decode(encoded_data[:-1])  # remove end-of-frame marker before decoding
+    print(f"Decoded data: {decoded.hex(' ')}")
+    print(f"Checksum verification: {verify_checksum(decoded)}")
+    print(f"Sent data: {decoded[:-1].hex(' ')})")
+    
