@@ -1,5 +1,6 @@
 import unittest
 from mosp_controller.mqtt.mqtt_data import SensorData
+import typing
 
 class TestMQTTData(unittest.TestCase):
     def test_mqtt_data_json(self):
@@ -9,7 +10,8 @@ class TestMQTTData(unittest.TestCase):
 
         self.assertEqual(sd1_json, sd2.to_json(), "JSON representations do not match!")
         
-        
+        self.assertIsInstance(sd1, SensorData, "sd1 is not an instance of SensorData!")
+        sd2 = typing.cast(SensorData, sd2)  # type hint for mypy
         self.assertEqual(sd1.timestamp, sd2.timestamp, "Timestamps do not match!")
         self.assertEqual(sd1.code, sd2.code, "Codes do not match!")
         
