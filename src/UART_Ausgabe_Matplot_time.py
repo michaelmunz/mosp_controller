@@ -80,6 +80,7 @@ while True:
                 if code == 0x0601:
                     dist = int.from_bytes(decoded[6:10], "little", signed=True)
                     print("Entfernung in cm", dist/58)
+                    print("tof_us", dist)
                     count_0630 += 1
 
                 # --- Drehzahl ---
