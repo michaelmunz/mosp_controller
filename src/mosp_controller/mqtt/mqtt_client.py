@@ -4,11 +4,11 @@ import typing
 import paho.mqtt.client as mqtt
 from .mqtt_data import MQTTData
 import mosp_controller.utils as utils
-
+import mosp_controller.config as config
 
 
 class BasicMQTTClient(ABC):
-    def __init__(self, host, port, client_id: str, topics_to_subscribe: typing.List[str] = []):        
+    def __init__(self, client_id: str, topics_to_subscribe: typing.List[str] = []):        
         self.client_id = client_id
         self.client = mqtt.Client(client_id=client_id, callback_api_version=mqtt.CallbackAPIVersion.VERSION2) #type: ignore
         self.client.on_connect = self.on_connect        
@@ -21,7 +21,7 @@ class BasicMQTTClient(ABC):
         # below keep_alive might be considered a bit too long.
         keepalive = 60
         
-        self.client.connect(host, port, keepalive)
+        self.client.connect(config.CONFIG.mqtt_host, config.CONFIG.mqtt_port, keepalive)
         self.client.loop_start()
         
     def get_client_id(self):

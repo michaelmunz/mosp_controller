@@ -9,8 +9,8 @@ from mosp_controller.mqtt.mqtt_client import BasicMQTTClient
 import mosp_controller.mqtt.mqtt_data as mqqtd
 
 class MQTTControlClient(BasicMQTTClient):
-    def __init__(self, host, port, client_id: str, topics_to_subscribe: typing.List[str]):
-        super().__init__(host, port, client_id, topics_to_subscribe)
+    def __init__(self, client_id: str, topics_to_subscribe: typing.List[str]):
+        super().__init__(client_id, topics_to_subscribe)
         self.logger = utils.get_logger(self, client_id)
 
 
@@ -40,7 +40,7 @@ def main(loglevel):
         "sensors/distance/ultrasonic"        
     ]
     
-    mqtt_client = MQTTControlClient(host="192.168.1.109", port=1883, client_id="RemoteController", topics_to_subscribe=topics_to_subscribe)
+    mqtt_client = MQTTControlClient(client_id="RemoteController", topics_to_subscribe=topics_to_subscribe)
     
     
     while(not mqtt_client.is_connected()):

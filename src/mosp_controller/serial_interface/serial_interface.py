@@ -5,6 +5,8 @@ import serial
 from .cobs import calculate_checksum, cobs_decode, cobs_encode, verify_checksum
 from .. import utils as utils
 
+from .. import config as config
+
 class SerialClient(Protocol):
     def get_client_id(self) -> str:
         """Return a unique client ID for this client."""
@@ -16,19 +18,24 @@ class SerialClient(Protocol):
     
 
 class SerialInterface:
-    def __init__(self, port: Union[str, None], baudrate: int, timeout: float):
+    def __init__(self, timeout: float):
+        self.logger = utils.get_logger(self)
+        port = config.CONFIG.serial_port
+        if port is None or port == "":
+            self.ser = None
+            self.logger.warning("No serial port specified in config. Serial interface will not be initialized.")
+        else:
+            baudrate = config.CONFIG.baud_rate
         
-        if port is not None:
             self.ser = serial.Serial(
                 port=port,
                 baudrate=baudrate,
                 timeout=timeout
             )
-        else:
-            self.ser = None  # for testing without actual serial port
+    
         self.buffer = bytearray()
         self.clients = {}
-        self.logger = utils.get_logger(self)
+        
         self.continue_reading = True
         
     

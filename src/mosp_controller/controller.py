@@ -6,8 +6,8 @@ from mosp_controller.mqtt.mqtt_data import PlatformFrequencyCommand, MQTTData, M
 import mosp_controller.utils as utils
 
 class Controller(BasicMQTTClient):
-    def __init__(self, host, port, client_id: str, topics_to_subscribe: typing.List[str]= []):
-        super().__init__(host, port, client_id, topics_to_subscribe)
+    def __init__(self, topics_to_subscribe: typing.List[str]= []):
+        super().__init__("Controller", topics_to_subscribe)
         self.logger = utils.get_logger(self)
                 
     def on_mqtt_data(self, data: MQTTData) -> None:

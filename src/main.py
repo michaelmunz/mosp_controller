@@ -14,6 +14,7 @@ from mosp_controller.actors.motor import MotorActor
 from mosp_controller.sensors.rotations import Rotations
 from mosp_controller.sensors.ir_distance import IRDistance
 
+from mosp_controller import config as config
 
 OS_WINDOWS = False
 USE_DOCKERIZED = False
@@ -27,6 +28,11 @@ if os.name == 'nt':
 
 def main(loglevel):
     logging.basicConfig(level=loglevel)
+    # get filename of current file
+    config_filename = os.path.join(os.path.dirname(__file__), "config.ini")
+    
+    config.Configuration.load_from_file(config_filename)
+    
     
     logger = logging.getLogger(__name__)
     logger.debug("Starting main controller...")
@@ -68,12 +74,12 @@ def main(loglevel):
     # start serial interface for Raspi UART (GPIO RX/TX)    
     
     if OS_WINDOWS:
-        port = None # for testing without actual serial device
-    else: 
-        port = "/dev/serial0"
+        config.CONFIG.serial_port = None # for testing without actual serial device
     
-    logger.debug(f"Opening serial interface on port {port}...")
-    serial = SerialInterface(port=port, baudrate=115200, timeout=1)
+    logger.debug(f"Opening serial interface...")
+    serial = SerialInterface(timeout=1)
+    
+    
     
 
     logger.debug("Creating sensors...")
@@ -97,7 +103,7 @@ def main(loglevel):
     serial.start_reading()
     
     
-    controller = Controller("localhost", 1883, "Controller")
+    controller = Controller()
     
     while(not controller.is_connected()):
         logger.debug("Waiting for MQTT connection...")

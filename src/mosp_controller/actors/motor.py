@@ -2,9 +2,10 @@ import typing
 from ..mqtt.mqtt_data import ControlCommand, MotorCommand
 from ..actors.base_actor import Actor
 from .. import utils as utils
+from ..serial_interface.serial_interface import SerialInterface
 
 class MotorActor(Actor):
-    def __init__(self, serial_interface, code: int, client_id: str):
+    def __init__(self, serial_interface: SerialInterface, code: int, client_id: str):
         super().__init__(serial_interface, client_id, topics_to_subscribe=[f"commands/motor/{client_id}"])        
         self.code = code
         self.logger = utils.get_logger(self)
