@@ -7,7 +7,7 @@ import typing
 from mosp_controller import utils
 from mosp_controller.mqtt.mqtt_client import BasicMQTTClient
 import mosp_controller.mqtt.mqtt_data as mqqtd
-
+from mosp_controller import config as config
 class MQTTControlClient(BasicMQTTClient):
     def __init__(self, client_id: str, topics_to_subscribe: typing.List[str]):
         super().__init__(client_id, topics_to_subscribe)
@@ -27,9 +27,18 @@ class MQTTControlClient(BasicMQTTClient):
         
 
 def main(loglevel):
-    logging.basicConfig(level=loglevel)
-    
+    logging.basicConfig(level=loglevel)    
     logger = logging.getLogger(__name__)
+    
+
+    config_filename = os.path.join(os.path.dirname(__file__), "config_win.ini")
+    
+    config.Configuration.load_from_file(config_filename)
+    
+    
+    
+    
+    
     logger.debug("Starting remote controller...")
     
     topics_to_subscribe = [

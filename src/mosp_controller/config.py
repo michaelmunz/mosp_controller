@@ -8,16 +8,11 @@ CONFIG = None
 class Configuration:
     
     serial_port: str |None
-    baud_rate: int
-    mqtt_host: str
-    mqtt_port: int
+    baud_rate: int |None
+    mqtt_host: str |None
+    mqtt_port: int |None
     
-    
-    @staticmethod
-    def load_from_file(filename: str):
-        global CONFIG    
-        CONFIG = Configuration(filename)
-        return CONFIG
+
     
     
     def __init__(self, filename: str):
@@ -31,9 +26,16 @@ class Configuration:
         config.read(filename)
         
         
-        self.serial_port = config["SERIAL"]["port"]  
-        self.baud_rate = int(config["SERIAL"]["baud_rate"])  
-        self.mqtt_host = config["MQTT"]["host"]
-        self.mqtt_port = int(config["MQTT"]["port"])
+        self.serial_port = config.get("SERIAL", "port", fallback=None)
+        self.baud_rate = config.getint("SERIAL", "baud_rate", fallback=None)
+        self.mqtt_host = config.get("MQTT", "host", fallback=None)
+        self.mqtt_port = config.getint("MQTT", "port", fallback=None)
+
         
-        
+    @staticmethod
+    def load_from_file(filename: str):
+        global CONFIG    
+        CONFIG = Configuration(filename)
+        return CONFIG
+
+    
