@@ -1,3 +1,4 @@
+import argparse
 import logging
 import os
 from time import sleep
@@ -24,8 +25,8 @@ if os.name == 'nt':
     import docker
 
 
-def main():
-    logging.basicConfig(level=logging.DEBUG)
+def main(loglevel):
+    logging.basicConfig(level=loglevel)
     
     logger = logging.getLogger(__name__)
     logger.debug("Starting main controller...")
@@ -137,7 +138,10 @@ def main():
                             
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--loglevel', type=str, default='INFO', help='Logging level (e.g., DEBUG, INFO, WARNING, ERROR)')
     
-    main()
-
+    args = parser.parse_args()
+    loglevel = getattr(logging, args.loglevel.upper())
+    main(loglevel=loglevel)
     
