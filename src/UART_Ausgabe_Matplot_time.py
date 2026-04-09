@@ -1,7 +1,11 @@
 import serial
 import sys
-import matplotlib.pyplot as plt
 from collections import deque
+
+
+USE_PLOT = False
+if USE_PLOT:
+    import matplotlib.pyplot as plt
 
 # --- COBS Decode Funktion ---
 def cobs_decode(data: bytes) -> bytes:
@@ -38,24 +42,25 @@ print("Warte auf Daten...")
 buffer = bytearray()
 count_0630 = 0
 
-# --- Plot vorbereiten ---
-plt.ion()
-fig, axp = plt.subplots()
+if USE_PLOT:
+    # --- Plot vorbereiten ---
+    plt.ion()
+    fig, axp = plt.subplots()
 
-N = 200
-ax_buf = deque(maxlen=N)
-ay_buf = deque(maxlen=N)
-az_buf = deque(maxlen=N)
-time_buf = deque(maxlen=N)
+    N = 200
+    ax_buf = deque(maxlen=N)
+    ay_buf = deque(maxlen=N)
+    az_buf = deque(maxlen=N)
+    time_buf = deque(maxlen=N)
 
-line_ax, = axp.plot([], [], label="ax")
-line_ay, = axp.plot([], [], label="ay")
-line_az, = axp.plot([], [], label="az")
+    line_ax, = axp.plot([], [], label="ax")
+    line_ay, = axp.plot([], [], label="ay")
+    line_az, = axp.plot([], [], label="az")
 
-axp.legend()
-axp.set_ylim(-1500, 1500)
-axp.set_xlabel("Zeit seit Start [s]")
-axp.set_ylabel("a [mg]")
+    axp.legend()
+    axp.set_ylim(-1500, 1500)
+    axp.set_xlabel("Zeit seit Start [s]")
+    axp.set_ylabel("a [mg]")
 
 start_tick = None
 
@@ -100,19 +105,20 @@ while True:
 
                     print(f"t={t:.3f}s  ax={ax_val}  ay={ay_val}  az={az_val}")
 
-                    # --- In Plot-Puffer schieben ---
-                    time_buf.append(t)
-                    ax_buf.append(ax_val)
-                    ay_buf.append(ay_val)
-                    az_buf.append(az_val)
+                    if USE_PLOT:
+                        # --- In Plot-Puffer schieben ---
+                        time_buf.append(t)
+                        ax_buf.append(ax_val)
+                        ay_buf.append(ay_val)
+                        az_buf.append(az_val)
 
-                    # --- Plot aktualisieren ---
-                    line_ax.set_data(time_buf, ax_buf)
-                    line_ay.set_data(time_buf, ay_buf)
-                    line_az.set_data(time_buf, az_buf)
+                        # --- Plot aktualisieren ---
+                        line_ax.set_data(time_buf, ax_buf)
+                        line_ay.set_data(time_buf, ay_buf)
+                        line_az.set_data(time_buf, az_buf)
 
-                    axp.set_xlim(min(time_buf), max(time_buf))
-                    plt.pause(0.001)
+                        axp.set_xlim(min(time_buf), max(time_buf))
+                        plt.pause(0.001)
 
                 # --- Kommando nach 500 Paketen ---
                 if count_0630 == 500:
