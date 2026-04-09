@@ -65,7 +65,7 @@ class MotorCommand(ControlCommand):
         pwm = command.pwm
         
         if command.clockwise:
-            pwm |= 0x8000  # Set the highest bit to indicate clockwise rotation
+            pwm |= 0x80  # Set the highest bit to indicate clockwise rotation
         pwm_bytes = pwm.to_bytes(1, "little", signed=False)
         data = bytearray([])
         data.extend(code_bytes)
