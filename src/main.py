@@ -105,11 +105,15 @@ def main():
     
     sleep(1)
     
+    loger.debug("Setting motor speeds...")
+    
     controller.set_speed(motor_client_id=motor_left.get_client_id(), speed=100)
     controller.set_speed(motor_client_id=motor_right.get_client_id(), speed=100)
     
     
     sleep(4)
+    
+    logger.debug("Setting motor speeds to zero...")
     
     controller.set_speed(motor_client_id=motor_left.get_client_id(), speed=0)
     controller.set_speed(motor_client_id=motor_right.get_client_id(), speed=0)
