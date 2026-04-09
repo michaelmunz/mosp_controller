@@ -13,14 +13,16 @@ from mosp_controller.actors.motor import MotorActor
 from mosp_controller.sensors.rotations import Rotations
 from mosp_controller.sensors.ir_distance import IRDistance
 
-if os.name == 'nt':
-    TEST_ON_WINDOWS = True
 
-if TEST_ON_WINDOWS:
+OS_WINDOWS = False
+USE_DOCKERIZED = False
+
+
+if os.name == 'nt':
+    OS_WINDOWS = True
     USE_DOCKERIZED = True
     import docker
-else:
-    USE_DOCKERIZED = False
+
 
 def main():
     logging.basicConfig(level=logging.DEBUG)
@@ -35,7 +37,7 @@ def main():
     logger.debug(f"Using python interpreter at {pythonpath}")
     
     
-    if TEST_ON_WINDOWS:
+    if OS_WINDOWS:
         logger.debug("Starting the mosquitto broker (if not already running)...")
         # start (dockerized) mosquitto broker
         client = docker.from_env()
@@ -64,7 +66,7 @@ def main():
 
     # start serial interface for Raspi UART (GPIO RX/TX)    
     
-    if TEST_ON_WINDOWS:
+    if OS_WINDOWS:
         port = None # for testing without actual serial device
     else: 
         port = "/dev/serial0"
