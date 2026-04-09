@@ -31,13 +31,8 @@ def main(loglevel):
     logger = logging.getLogger(__name__)
     
 
-    config_filename = os.path.join(os.path.dirname(__file__), "config_win.ini")
-    
+    config_filename = os.path.join(os.path.dirname(__file__), "config_remote.ini")    
     config.Configuration.load_from_file(config_filename)
-    
-    
-    
-    
     
     logger.debug("Starting remote controller...")
     
@@ -77,12 +72,12 @@ def main(loglevel):
         elif cmds[0] == 'l':
             pwm = int(cmds[1]) 
             logger.info(f"Publishing command left motor {pwm}")
-            cmd = mqqtd.MotorCommand(timestamp=utils.get_current_timestamp(), pwm=pwm, clockwise=True)
+            cmd = mqqtd.MotorCommand(timestamp=utils.get_current_timestamp(), pwm=pwm)
             mqtt_client.publish("commands/motor/motor_left", cmd)            
         elif cmds[0] == 'r':
             pwm = int(cmds[1])
             logger.info(f"Publishing command right motor {pwm}")
-            cmd = mqqtd.MotorCommand(timestamp=utils.get_current_timestamp(), pwm=pwm, clockwise=True)
+            cmd = mqqtd.MotorCommand(timestamp=utils.get_current_timestamp(), pwm=pwm)
             mqtt_client.publish("commands/motor/motor_right", cmd)            
             
         

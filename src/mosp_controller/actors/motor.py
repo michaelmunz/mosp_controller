@@ -14,7 +14,7 @@ class MotorActor(Actor):
     def on_command(self, command: ControlCommand) -> bool: 
         if isinstance(command, MotorCommand) == True:
             command = typing.cast(MotorCommand, command)
-            self.logger.debug(f"Received MotorCommand: {command.pwm}, {command.clockwise}")
+            self.logger.debug(f"Received MotorCommand: {command.pwm}")
             
             # convert the command to bytes (e.g., using cobs encoding)            
             byte_data = MotorCommand.to_bytes(command, code=self.code)

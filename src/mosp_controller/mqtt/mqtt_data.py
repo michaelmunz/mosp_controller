@@ -57,15 +57,19 @@ class PlatformFrequencyCommand(ControlCommand):
     
 class MotorCommand(ControlCommand):       
     pwm: int  # PWM value
-    clockwise: bool
+    
     
     @staticmethod
     def to_bytes(command: 'MotorCommand', code: int) -> bytes:        
         code_bytes = code.to_bytes(2, "little", signed=False)
         pwm = command.pwm
         
-        if command.clockwise:
-            pwm |= 0x80  # Set the highest bit to indicate clockwise rotation
+        
+        if pwm > 0:
+            pwm |= 0x80 # Set the highest bit to indicate clockwise rotation
+        else: 
+            pwm = -pwm  # Take absolute value for PWM magnitude
+            
         pwm_bytes = pwm.to_bytes(1, "little", signed=False)
         data = bytearray([])
         data.extend(code_bytes)

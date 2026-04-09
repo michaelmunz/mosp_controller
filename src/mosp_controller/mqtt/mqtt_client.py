@@ -21,6 +21,8 @@ class BasicMQTTClient(ABC):
         # below keep_alive might be considered a bit too long.
         keepalive = 60
         
+        
+        self.logger.info(f"Connecting to MQTT broker at {config.CONFIG.mqtt_host}:{config.CONFIG.mqtt_port} with client ID '{client_id}'...")
         self.client.connect(config.CONFIG.mqtt_host, config.CONFIG.mqtt_port, keepalive)
         self.client.loop_start()
         

@@ -26,10 +26,8 @@ class Controller(BasicMQTTClient):
         self.publish('commands/platform/frequency', command, retain=True)
         
         
-    def set_speed(self, motor_client_id: str, speed: int) -> None:
-        
-        command = MotorCommand(timestamp = utils.get_current_timestamp(), pwm=speed, clockwise=(speed>=0))
-        
+    def set_speed(self, motor_client_id: str, pwm: int) -> None:        
+        command = MotorCommand(timestamp = utils.get_current_timestamp(), pwm=pwm)        
         self.publish(f"commands/motor/{motor_client_id}", command)
         
         
