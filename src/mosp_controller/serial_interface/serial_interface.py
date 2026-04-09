@@ -82,13 +82,14 @@ class SerialInterface:
     def read_and_decode(self) -> None:
         buffer = bytearray()
         # start time (for timestamping IMU data)
-        start_tick = None
+        
         while (self.continue_reading):
             byte = self.read_raw(1)
             if not byte:
                 continue
 
             if byte == b'\x00':  # end-of-frame marker (will not part of the COBS-package)
+                self.logger.debug(f"Received end-of-frame marker. Buffer length: {len(buffer)} bytes.")
                 if buffer:
                     try:
                         decoded = cobs_decode(buffer)
