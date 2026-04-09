@@ -13,9 +13,8 @@ from mosp_controller.actors.motor import MotorActor
 from mosp_controller.sensors.rotations import Rotations
 from mosp_controller.sensors.ir_distance import IRDistance
 
-
-#TEST_ON_WINDOWS = True
-TEST_ON_WINDOWS = False
+if os.name == 'nt':
+    TEST_ON_WINDOWS = True
 
 if TEST_ON_WINDOWS:
     USE_DOCKERIZED = True
