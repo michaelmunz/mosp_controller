@@ -81,14 +81,14 @@ class SerialInterface:
     
     def read_and_decode(self) -> None:
         buffer = bytearray()
-        # start time (for timestamping IMU data)
-        
+       
         while (self.continue_reading):
             byte = self.read_raw(1)
             if not byte:
                 continue
 
-            if byte == b'\x00':  # end-of-frame marker (will not part of the COBS-package)                
+            # end-of-frame marker (will not part of the COBS-package)
+            if byte == b'\x00':  
                 if buffer:
                     try:
                         decoded = cobs_decode(buffer)
@@ -101,14 +101,16 @@ class SerialInterface:
                             buffer.clear()
                             continue
 
-                        # notify clients
-                        handled = False                        
+                        # notify clients                                            
                         client = self.clients.get(code)
                         if client is not None:
-                            handled = client.on_serial_data(decoded)                        
+                            handled = client.on_serial_data(decoded)      
+                            if not handled:                  
+                                self.logger.warning(f"Data of client with code {code} was not handled by any client.")
                             
-                        if not handled:
-                            self.logger.warning(f"Data of client with code {code} was not handled by any client.")
+                        else:
+                            self.logger.warning(f"There is no client registered for code {code}.")
+                            
 
                     except Exception as e:
                         self.logger.error("Decoding error: %s", e)
