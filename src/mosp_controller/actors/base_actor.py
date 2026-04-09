@@ -11,8 +11,7 @@ import mosp_controller.utils as utils
 
         
 
-class Actor(ABC):
-    
+class Actor(ABC):    
     def __init__(self, serial_interface: SerialInterface, client_id: str, topics_to_subscribe: typing.List[str]):
         self.serial_interface = serial_interface        
         self.mqtt_client = MQTTActorClient(self, client_id, topics_to_subscribe)

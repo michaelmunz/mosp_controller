@@ -5,7 +5,7 @@ from .. import utils as utils
 
 class MotorActor(Actor):
     def __init__(self, serial_interface, code: int, client_id: str):
-        super().__init__(serial_interface, client_id, topics_to_subscribe=[f"/commands/motor/{client_id}"])        
+        super().__init__(serial_interface, client_id, topics_to_subscribe=[f"commands/motor/{client_id}"])        
         self.code = code
         self.logger = utils.get_logger(self)
         

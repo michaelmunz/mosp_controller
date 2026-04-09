@@ -23,7 +23,7 @@ class Ultrasonic(Sensor):
         self.logger.debug(f"t={t:.3f}s  tof_us={us_data.tof_us}")
         
         # use the original timestamp for transmitting the sensor data            
-        self.mqtt_publisher.publish(f"/sensors/distance/{self.get_client_id()}", us_data)
+        self.mqtt_publisher.publish(f"sensors/distance/{self.get_client_id()}", us_data)
         return True
             
 
