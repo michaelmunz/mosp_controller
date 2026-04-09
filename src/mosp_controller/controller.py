@@ -6,8 +6,8 @@ from mosp_controller.mqtt.mqtt_data import PlatformFrequencyCommand, MQTTData, M
 import mosp_controller.utils as utils
 
 class Controller(BasicMQTTClient):
-    def __init__(self, client_id: str, topics_to_subscribe: typing.List[str]= []):
-        super().__init__(client_id, topics_to_subscribe)
+    def __init__(self, host, port, client_id: str, topics_to_subscribe: typing.List[str]= []):
+        super().__init__(host, port, client_id, topics_to_subscribe)
         self.logger = utils.get_logger(self)
                 
     def on_mqtt_data(self, data: MQTTData) -> None:
@@ -23,13 +23,13 @@ class Controller(BasicMQTTClient):
         command = PlatformFrequencyCommand(timestamp = utils.get_current_timestamp(), frequency=frequency)
         self.logger.debug(f"Setting platform frequency command: {frequency} Hz")
         
-        self.publish('/commands/platform/frequency', command, retain=True)
+        self.publish('commands/platform/frequency', command, retain=True)
         
         
     def set_speed(self, motor_client_id: str, speed: int) -> None:
         
         command = MotorCommand(timestamp = utils.get_current_timestamp(), pwm=speed, clockwise=(speed>=0))
         
-        self.publish(f"/commands/motor/{motor_client_id}", command)
+        self.publish(f"commands/motor/{motor_client_id}", command)
         
         

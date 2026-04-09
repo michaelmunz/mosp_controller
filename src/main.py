@@ -97,7 +97,7 @@ def main(loglevel):
     serial.start_reading()
     
     
-    controller = Controller("Controller")
+    controller = Controller("localhost", 1883, "Controller")
     
     while(not controller.is_connected()):
         logger.debug("Waiting for MQTT connection...")
@@ -105,36 +105,27 @@ def main(loglevel):
     
     
     
-    controller.set_speed(motor_client_id=motor_left.get_client_id(), speed=0)
-    controller.set_speed(motor_client_id=motor_right.get_client_id(), speed=0)
-    sleep(5)
+    # controller.set_speed(motor_client_id=motor_left.get_client_id(), speed=0)
+    # controller.set_speed(motor_client_id=motor_right.get_client_id(), speed=0)
+    # sleep(5)
     
-    controller.set_platform_frequency(120)
+    # controller.set_platform_frequency(120)    
+    # sleep(1)
     
-    sleep(1)
+    # logger.debug("Setting motor speeds...")
     
-    logger.debug("Setting motor speeds...")
+    # controller.set_speed(motor_client_id=motor_left.get_client_id(), speed=100)
+    # controller.set_speed(motor_client_id=motor_right.get_client_id(), speed=100)
+       
+    # sleep(4)
     
-    controller.set_speed(motor_client_id=motor_left.get_client_id(), speed=100)
-    controller.set_speed(motor_client_id=motor_right.get_client_id(), speed=100)
+    # logger.debug("Setting motor speeds to zero...")
     
-    
-    sleep(4)
-    
-    logger.debug("Setting motor speeds to zero...")
-    
-    controller.set_speed(motor_client_id=motor_left.get_client_id(), speed=0)
-    controller.set_speed(motor_client_id=motor_right.get_client_id(), speed=0)
-    
-    
-    
-    
-    
-    
+    # controller.set_speed(motor_client_id=motor_left.get_client_id(), speed=0)
+    # controller.set_speed(motor_client_id=motor_right.get_client_id(), speed=0)
+        
     while(True):
         pass
-    
-
                             
 
 if __name__ == "__main__":

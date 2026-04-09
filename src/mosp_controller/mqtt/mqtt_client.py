@@ -8,7 +8,7 @@ import mosp_controller.utils as utils
 
 
 class BasicMQTTClient(ABC):
-    def __init__(self, client_id: str, topics_to_subscribe: typing.List[str] = []):        
+    def __init__(self, host, port, client_id: str, topics_to_subscribe: typing.List[str] = []):        
         self.client_id = client_id
         self.client = mqtt.Client(client_id=client_id, callback_api_version=mqtt.CallbackAPIVersion.VERSION2) #type: ignore
         self.client.on_connect = self.on_connect        
@@ -18,8 +18,6 @@ class BasicMQTTClient(ABC):
         
         self.logger = utils.get_logger(self, client_id)
 
-        host = "localhost"
-        port = 1883
         # below keep_alive might be considered a bit too long.
         keepalive = 60
         
