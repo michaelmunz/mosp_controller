@@ -2,7 +2,6 @@ import logging
 import os
 from time import sleep
 
-import docker
 from mosp_controller.controller import Controller
 from mosp_controller.sensors.imu import IMU
 from mosp_controller.sensors.ultrasonic import Ultrasonic
@@ -15,11 +14,12 @@ from mosp_controller.sensors.rotations import Rotations
 from mosp_controller.sensors.ir_distance import IRDistance
 
 
-TEST_ON_WINDOWS = True
+#TEST_ON_WINDOWS = True
 TEST_ON_WINDOWS = False
 
 if TEST_ON_WINDOWS:
     USE_DOCKERIZED = True
+    import docker
 else:
     USE_DOCKERIZED = False
 
