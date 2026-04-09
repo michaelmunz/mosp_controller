@@ -23,7 +23,7 @@ class Rotations(Sensor):
         self.logger.debug(f"{self.get_client_id()}: t={t:.3f}s, rpm={rot_data.rpm}")
         
         # use the original timestamp for transmitting the sensor data            
-        self.mqtt_publisher.publish(f"/sensors/rotations/{self.get_client_id()}", rot_data)
+        self.mqtt_publisher.publish(f"sensors/rotations/{self.get_client_id()}", rot_data)
         return True
             
 
