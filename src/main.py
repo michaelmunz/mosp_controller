@@ -68,7 +68,7 @@ def main():
     if TEST_ON_WINDOWS:
         port = None # for testing without actual serial device
     else: 
-        port = "/dev/ttyAMA0"
+        port = "/dev/serial0"
     
     logger.debug(f"Opening serial interface on port {port}...")
     serial = SerialInterface(port=port, baudrate=115200, timeout=1)
