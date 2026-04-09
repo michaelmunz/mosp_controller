@@ -23,7 +23,8 @@ def cobs_decode(data: bytes) -> bytes:
 
 # --- Serielle Schnittstelle ---
 ser = serial.Serial(
-    port="COM5",
+    #port="COM5",
+    port="/dev/serial0",
     baudrate=115200,
     timeout=1
 )
