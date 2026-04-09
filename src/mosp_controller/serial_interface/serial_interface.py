@@ -88,8 +88,7 @@ class SerialInterface:
             if not byte:
                 continue
 
-            if byte == b'\x00':  # end-of-frame marker (will not part of the COBS-package)
-                self.logger.debug(f"Received end-of-frame marker. Buffer length: {len(buffer)} bytes.")
+            if byte == b'\x00':  # end-of-frame marker (will not part of the COBS-package)                
                 if buffer:
                     try:
                         decoded = cobs_decode(buffer)
