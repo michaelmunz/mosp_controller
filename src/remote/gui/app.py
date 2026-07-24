@@ -7,6 +7,7 @@ import typing
 import mosp_controller.utils as utils
 from mosp_controller.mqtt.mqtt_client import BasicMQTTClient
 from mosp_controller.mqtt.mqtt_data import (
+    AutonomousModeCommand,
     IMUData,
     MotorCommand,
     MQTTData,
@@ -25,6 +26,13 @@ TOPIC_ULTRASONIC = "sensors/distance/ultrasonic"
 
 TOPIC_MOTOR_LEFT = "commands/motor/motor_left"
 TOPIC_MOTOR_RIGHT = "commands/motor/motor_right"
+TOPIC_PLATFORM_MODE = "commands/general/platform"
+
+PLATFORM_MODES = {
+    "Manuell": AutonomousModeCommand.MANUAL_MODE,
+    "Vollautonom": AutonomousModeCommand.FULL_AUTONOMOUS_MODE,
+    "Hindernisvermeidung": AutonomousModeCommand.AVOID_OBSTACLES_MODE,
+}
 
 MAX_PWM = 100
 QUEUE_POLL_INTERVAL_MS = 50
@@ -81,6 +89,10 @@ class GuiControllerClient(BasicMQTTClient):
         self.publish(TOPIC_MOTOR_LEFT, MotorCommand(timestamp=timestamp, pwm=pwm_left))
         self.publish(TOPIC_MOTOR_RIGHT, MotorCommand(timestamp=timestamp, pwm=pwm_right))
 
+    def send_platform_mode(self, mode: int) -> None:
+        timestamp = utils.get_current_timestamp()
+        self.publish(TOPIC_PLATFORM_MODE, AutonomousModeCommand(timestamp=timestamp, mode=mode))
+
 
 class GuiApp(tk.Tk):
     def __init__(self):
@@ -109,6 +121,19 @@ class GuiApp(tk.Tk):
         joystick.pack()
         joystick.set_callback(self._on_joystick)
 
+        mode_frame = ttk.Frame(left_frame, padding=(0, 10, 0, 0))
+        mode_frame.pack(fill="x")
+        ttk.Label(mode_frame, text="Plattform-Modus:").pack(side="left", padx=(0, 5))
+        self._mode_var = tk.StringVar(value="Manuell")
+        mode_combo = ttk.Combobox(
+            mode_frame,
+            textvariable=self._mode_var,
+            values=list(PLATFORM_MODES.keys()),
+            state="readonly",
+        )
+        mode_combo.pack(side="left")
+        mode_combo.bind("<<ComboboxSelected>>", self._on_mode_selected)
+
         right_frame = ttk.Frame(self, padding=10)
         right_frame.grid(row=0, column=1, sticky="n")
 
@@ -128,6 +153,10 @@ class GuiApp(tk.Tk):
     def _on_joystick(self, x: float, y: float) -> None:
         self._target_x = x
         self._target_y = y
+
+    def _on_mode_selected(self, event: "tk.Event[ttk.Combobox]") -> None:
+        mode = PLATFORM_MODES[self._mode_var.get()]
+        self._mqtt_client.send_platform_mode(mode)
 
     def _drain_queue(self) -> None:
         while True:
