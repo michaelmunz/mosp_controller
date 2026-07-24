@@ -9,7 +9,7 @@ from mosp_controller.sensors.ultrasonic import Ultrasonic
 from mosp_controller.serial_interface.serial_interface import SerialInterface
 import sys
 from collections import deque
-from src.mosp_controller.platform import Platform, PlatformActor
+from mosp_controller.platform import Platform
 from mosp_controller.actors.motor import MotorActor
 from mosp_controller.sensors.rotations import Rotations
 from mosp_controller.sensors.ir_distance import IRDistance
