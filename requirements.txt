@@ -5,6 +5,7 @@ docker==7.1.0
 future==1.0.0
 idna==3.10
 iso8601==2.1.0
+matplotlib==3.9.2
 paho-mqtt==2.1.0
 pydantic==2.11.9
 pydantic_core==2.33.2
