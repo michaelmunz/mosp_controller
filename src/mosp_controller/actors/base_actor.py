@@ -48,9 +48,10 @@ class MQTTActorClient(BasicMQTTClient):
 
 
 
-    def on_mqtt_data(self, data: MQTTData) -> None:
+    def on_mqtt_data(self, data: MQTTData, topic: str) -> None:
         """ The callback for when a message (command) is received from the broker"""
-        
+        self.logger.debug(f"Received MQTT message: {data} from topic {topic}.")
+
         if not isinstance(data, ControlCommand):
             self.logger.debug("Received message is not a ControlCommand. Ignoring.")
             return 

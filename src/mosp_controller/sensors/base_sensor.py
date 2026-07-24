@@ -36,8 +36,8 @@ class SensorPublisher(BasicMQTTClient):
         self.sensor = sensor
         
         
-    def on_mqtt_data(self, data: MQTTData) -> None:
+    def on_mqtt_data(self, data: MQTTData, topic: str) -> None:
         """ The callback for when a message is received from the broker"""
         """ Normally, sensors should not receive commands, so we can just ignore any received messages."""        
-        self.logger.debug(f"Received MQTT message: {data}. Ignoring since this is a sensor.")
+        self.logger.debug(f"Received MQTT message: {data} from topic {topic}. Ignoring since this is a sensor.")
         
