@@ -1,4 +1,4 @@
-from typing import Union
+from typing import ClassVar, Union
 import json
 from pydantic import BaseModel
 
@@ -76,9 +76,9 @@ class AutonomousModeCommand(ControlCommand):
         mode: The autonomous mode of the platform. 0 = manual, 1 = autonomous.
     """
     
-    MANUAL_MODE:int = 0
-    FULL_AUTONOMOUS_MODE:int = 1
-    AVOID_OBSTACLES_MODE:int = 2
+    MANUAL_MODE:ClassVar[int] = 0
+    FULL_AUTONOMOUS_MODE:ClassVar[int] = 1
+    AVOID_OBSTACLES_MODE:ClassVar[int] = 2
     
     mode: int  
     
@@ -152,7 +152,7 @@ class IMUData(SensorData):
 class UltrasonicData(SensorData):
     tof_us: int
     dist_cm: int # distance in cm, calculated from tof_us   
-    TOF_TO_CM_SCALING: int = 58  # scaling factor to convert time-of-flight in microseconds to distance in centimeters
+    TOF_TO_CM_SCALING: ClassVar[int] = 58  # scaling factor to convert time-of-flight in microseconds to distance in centimeters
     
     @staticmethod
     def from_bytes(bytes_data: bytes) -> 'UltrasonicData':

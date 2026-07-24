@@ -122,7 +122,7 @@ class SerialInterface:
                             
 
                     except Exception as e:
-                        self.logger.error("Decoding error: %s", e)
+                        self.logger.error(f"Decoding error: {e}")
 
                 # clear buffer for next frame
                 buffer.clear()
