@@ -26,6 +26,8 @@ class SerialInterface:
             self.logger.warning("No serial port specified in config. Serial interface will not be initialized.")
         else:
             baudrate = config.CONFIG.baud_rate
+            self.logger.debug(f"Initializing serial interface on port {port} with baudrate {baudrate} and timeout {timeout}...")
+            
         
             self.ser = serial.Serial(
                 port=port,
