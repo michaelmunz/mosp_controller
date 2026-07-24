@@ -8,6 +8,10 @@ from mosp_controller import utils
 from mosp_controller.mqtt.mqtt_client import BasicMQTTClient
 import mosp_controller.mqtt.mqtt_data as mqqtd
 from mosp_controller import config as config
+
+
+
+
 class MQTTControlClient(BasicMQTTClient):
     def __init__(self, client_id: str, topics_to_subscribe: typing.List[str]):
         super().__init__(client_id, topics_to_subscribe)
@@ -36,11 +40,11 @@ def main(loglevel):
     logger.debug("Starting remote controller...")
     
     topics_to_subscribe = [
-        "sensors/odometry/imu",
+        #"sensors/odometry/imu",
         "sensors/rotations/rotations_left",
         "sensors/rotations/rotations_right",
-        "sensors/distance/ir_distance",
-        "sensors/distance/ultrasonic"        
+        #"sensors/distance/ir_distance",
+        #"sensors/distance/ultrasonic"        
     ]
     
     mqtt_client = MQTTControlClient(client_id="RemoteController", topics_to_subscribe=topics_to_subscribe)
@@ -99,7 +103,7 @@ def main(loglevel):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument('--loglevel', type=str, default='INFO', help='Logging level (e.g., DEBUG, INFO, WARNING, ERROR)')
+    parser.add_argument('--loglevel', type=str, default='DEBUG', help='Logging level (e.g., DEBUG, INFO, WARNING, ERROR)')
     
     args = parser.parse_args()
     loglevel = getattr(logging, args.loglevel.upper())

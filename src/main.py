@@ -115,12 +115,17 @@ def main(loglevel):
     controller.set_platform_frequency(120)    
     
     
-    # controller.set_speed(motor_client_id=motor_left.get_client_id(), speed=0)
-    # controller.set_speed(motor_client_id=motor_right.get_client_id(), speed=0)
-    # sleep(5)
+    controller.set_speed(motor_client_id=motor_left.get_client_id(), pwm=0)
+    # controller.set_speed(motor_client_id=motor_right.get_client_id(), pwm=0)
+    sleep(1)
     
     
-    # sleep(1)
+    controller.set_speed(motor_client_id=motor_left.get_client_id(), pwm=100)
+    sleep(2)
+    
+    
+    controller.set_speed(motor_client_id=motor_left.get_client_id(), pwm=0)    
+    sleep(1)
     
     # logger.debug("Setting motor speeds...")
     
@@ -140,7 +145,7 @@ def main(loglevel):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument('--loglevel', type=str, default='INFO', help='Logging level (e.g., DEBUG, INFO, WARNING, ERROR)')
+    parser.add_argument('--loglevel', type=str, default='DEBUG', help='Logging level (e.g., DEBUG, INFO, WARNING, ERROR)')
     
     args = parser.parse_args()
     loglevel = getattr(logging, args.loglevel.upper())
