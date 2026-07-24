@@ -104,6 +104,7 @@ def main(loglevel):
     
     
     controller = Controller()
+    controller.set_platform_frequency(120)    
     
     while(not controller.is_connected()):
         logger.debug("Waiting for MQTT connection...")
@@ -115,7 +116,7 @@ def main(loglevel):
     # controller.set_speed(motor_client_id=motor_right.get_client_id(), speed=0)
     # sleep(5)
     
-    # controller.set_platform_frequency(120)    
+    
     # sleep(1)
     
     # logger.debug("Setting motor speeds...")
