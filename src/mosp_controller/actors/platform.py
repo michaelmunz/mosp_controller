@@ -11,12 +11,11 @@ class PlatformActor(Actor):
     def __init__(self, serial_interface: SerialInterface, code: int, client_id: str):
         super().__init__(serial_interface, client_id, topics_to_subscribe=[f"commands/general/{client_id}"])        
         self.code = code
-        self.mode = AutonomousModeCommand.MANUAL_MODE  # default mode is manual
-
+        # self.mode = AutonomousModeCommand.MANUAL_MODE  # default mode is manual
         self.logger = utils.get_logger(self)
         
         
-    def set_mode(self, mode: int) -> None:
+    def _set_mode(self, mode: int) -> None:
         """Set the autonomous mode of the platform."""
         if mode in [AutonomousModeCommand.MANUAL_MODE, AutonomousModeCommand.FULL_AUTONOMOUS_MODE, AutonomousModeCommand.AVOID_OBSTACLES_MODE]:
             if mode == AutonomousModeCommand.FULL_AUTONOMOUS_MODE:
@@ -51,7 +50,7 @@ class PlatformActor(Actor):
             command = typing.cast(AutonomousModeCommand, command)
             self.logger.debug(f"Received AutonomousModeCommand: mode={command.mode}")
             
-            self.set_mode(command.mode)  
+            self._set_mode(command.mode)  
                     
             return True
         

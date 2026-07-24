@@ -14,9 +14,9 @@ from mosp_controller.mqtt.mqtt_data import (
     UltrasonicData,
 )
 
-from mosp_controller.gui.imu_plot import IMUPanel
-from mosp_controller.gui.joystick import Joystick
-from mosp_controller.gui.sensor_panels import RotationDisplay, UltrasonicDisplay
+from remote.gui.imu_plot import IMUPanel
+from remote.gui.joystick import Joystick
+from remote.gui.sensor_panels import RotationDisplay, UltrasonicDisplay
 
 TOPIC_IMU = "sensors/odometry/imu"
 TOPIC_ROTATIONS_LEFT = "sensors/rotations/rotations_left"
@@ -72,6 +72,7 @@ class GuiControllerClient(BasicMQTTClient):
     
         
     def on_mqtt_data(self, data: MQTTData, topic: str) -> None:
+        self.logger.debug(f"Received: {data.classname} from topic {topic}")
         self._queue.put_nowait((topic, data))
         
 
