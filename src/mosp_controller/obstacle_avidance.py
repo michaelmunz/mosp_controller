@@ -14,6 +14,7 @@ class ObstacleAvoidance(BasicMQTTClient):
         
     def enable(self, enabled: bool) -> None:
         """ Enable or disable the obstacle avoidance system """
+        self.enabled = enabled
         if enabled:
             self.logger.info("Obstacle avoidance system enabled.")
         else:
