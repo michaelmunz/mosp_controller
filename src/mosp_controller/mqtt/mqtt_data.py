@@ -76,9 +76,9 @@ class AutonomousModeCommand(ControlCommand):
         mode: The autonomous mode of the platform. 0 = manual, 1 = autonomous.
     """
     
-    MANUAL_MODE = 0
-    FULL_AUTONOMOUS_MODE = 1
-    AVOID_OBSTACLES_MODE = 2
+    MANUAL_MODE:int = 0
+    FULL_AUTONOMOUS_MODE:int = 1
+    AVOID_OBSTACLES_MODE:int = 2
     
     mode: int  
     

@@ -50,10 +50,10 @@ class BasicMQTTClient(ABC):
     def on_message(self, client: typing.Any, userdata: typing.Any, msg: mqtt.MQTTMessage) -> None:
         self.logger.debug(f"Received: {msg.topic} {msg.payload}")
         data: MQTTData = MQTTData.from_json(msg.payload.decode('utf-8'))
-        self.on_mqtt_data(data)
+        self.on_mqtt_data(data, msg.topic)
 
     @abstractmethod
-    def on_mqtt_data(self, data: MQTTData) -> None:
+    def on_mqtt_data(self, data: MQTTData, topic: str) -> None:
         """Handle incoming MQTT data. This method will be called by on_message after decoding the payload."""
         pass
            

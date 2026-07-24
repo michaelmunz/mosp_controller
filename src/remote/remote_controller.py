@@ -15,15 +15,14 @@ class MQTTControlClient(BasicMQTTClient):
 
 
 
-    def on_mqtt_data(self, data: mqqtd.MQTTData) -> None:
+    def on_mqtt_data(self, data: mqqtd.MQTTData, topic: str) -> None:
         """ The callback for when a message (command) is received from the broker"""
         
         if not isinstance(data, mqqtd.SensorData):
             self.logger.debug("Received message is not a SensorData. Ignoring.")
             return 
         data = typing.cast(mqqtd.SensorData, data)
-        self.logger.debug(f"Received sensor data: {data.classname} with timestamp {data.timestamp}")
-        
+        self.logger.debug(f"Received sensor data: {data.classname} with timestamp {data.timestamp} from topic {topic}")
         
 
 def main(loglevel):

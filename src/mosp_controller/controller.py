@@ -10,9 +10,9 @@ class Controller(BasicMQTTClient):
         super().__init__("Controller", topics_to_subscribe)
         self.logger = utils.get_logger(self)
                 
-    def on_mqtt_data(self, data: MQTTData) -> None:
+    def on_mqtt_data(self, data: MQTTData, topic: str) -> None:
         """ The callback for when a message (command) is received from the broker"""
-        self.logger.debug(f"Received: {data.classname}")
+        self.logger.debug(f"Received: {data.classname} from topic {topic}")
         # we can ignore any received messages in the controller for now, since the controller is only used to send commands to the platform.
         return 
         
