@@ -15,10 +15,10 @@ def cobs_decode(data: bytes) -> bytes:
         code = data[idx]
         idx += 1
         if code == 0 or idx + code - 1 > len(data) + 1:
-            raise ValueError("Ungültiges COBS-Frame wegen code")
+            raise ValueError(f"Ungültiges COBS-Frame wegen code {code}")
         for i in range(code - 1):
             if idx >= len(data):
-                raise ValueError("Ungültiges COBS-Frame wegen Range")
+                raise ValueError(f"Ungültiges COBS-Frame wegen Range")
             output.append(data[idx])
             idx += 1
         if code < 0xFF and idx < len(data):
