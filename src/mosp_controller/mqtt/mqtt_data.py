@@ -151,13 +151,16 @@ class IMUData(SensorData):
 
 class UltrasonicData(SensorData):
     tof_us: int
+    dist_cm: int # distance in cm, calculated from tof_us   
+    TOF_TO_CM_SCALING = 58  # scaling factor to convert time-of-flight in microseconds to distance in centimeters
     
     @staticmethod
     def from_bytes(bytes_data: bytes) -> 'UltrasonicData':
         code = int.from_bytes(bytes_data[0:2], "little", signed=False)       
         timestamp = int.from_bytes(bytes_data[2:6], "little", signed=False)
         tof_us = int.from_bytes(bytes_data[6:10], "little", signed=False)
-        return UltrasonicData(timestamp=timestamp, tof_us=tof_us, code=code)
+        dist_cm = tof_us // UltrasonicData.TOF_TO_CM_SCALING  # convert to cm
+        return UltrasonicData(timestamp=timestamp, tof_us=tof_us, dist_cm=dist_cm, code=code)
 
 
 if __name__ == "__main__":

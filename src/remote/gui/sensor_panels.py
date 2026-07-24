@@ -3,9 +3,6 @@ from tkinter import ttk
 
 from mosp_controller.mqtt.mqtt_data import RotationData, UltrasonicData
 
-# Legacy heuristic also used by DistanceData.from_bytes / the UART test script:
-# tof_us / 58 approximates a distance in cm for an HC-SR04-style ultrasonic sensor.
-ULTRASONIC_US_PER_CM = 58
 
 
 class RotationDisplay(ttk.Frame):
@@ -40,4 +37,4 @@ class UltrasonicDisplay(ttk.Frame):
 
     def update(self, data: UltrasonicData) -> None:
         self._us_var.set(f"{data.tof_us} µs")
-        self._cm_var.set(f"≈ {data.tof_us / ULTRASONIC_US_PER_CM:.1f} cm (ungefähr)")
+        self._cm_var.set(f"≈ {data.dist_cm} cm")
