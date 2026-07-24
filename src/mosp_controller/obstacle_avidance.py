@@ -9,9 +9,21 @@ class ObstacleAvoidance(BasicMQTTClient):
     def __init__(self, client_id: str):
         super().__init__(client_id, topics_to_subscribe = ["sensors/distance/ultrasonic"])
         self.logger = utils.get_logger(self, client_id)
+        self.enabled = False  # Obstacle avoidance is disabled by default
+        
+        
+    def enable(self, enabled: bool) -> None:
+        """ Enable or disable the obstacle avoidance system """
+        if enabled:
+            self.logger.info("Obstacle avoidance system enabled.")
+        else:
+            self.logger.info("Obstacle avoidance system disabled.")
 
     def on_mqtt_data(self, data: MQTTData, topic: str) -> None:
         """ The callback for when a message (sensordata / distance reading) is received from the broker"""
+        
+        if not self.enabled:
+            return
         
         if not isinstance(data, UltrasonicData):
             self.logger.debug("Received message is not a UltrasonicData. Ignoring.")
