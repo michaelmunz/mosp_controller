@@ -9,7 +9,7 @@ from mosp_controller.sensors.ultrasonic import Ultrasonic
 from mosp_controller.serial_interface.serial_interface import SerialInterface
 import sys
 from collections import deque
-from mosp_controller.actors.platform import PlatformActor
+from src.mosp_controller.platform import Platform, PlatformActor
 from mosp_controller.actors.motor import MotorActor
 from mosp_controller.sensors.rotations import Rotations
 from mosp_controller.sensors.ir_distance import IRDistance
@@ -92,10 +92,11 @@ def main(loglevel):
     ir_distance = IRDistance(serial, sensor_id="ir_distance", code=0x00B5)
     us_distance = Ultrasonic(serial, sensor_id="ultrasonic", code=0x601)
     
+    platform = Platform(serial, client_id="platform", code=0x063)
     
     logger.debug("Creating actors...")
     
-    platform = PlatformActor(serial, client_id="platform", code=0x063)
+    
     
     motor_left = MotorActor(serial, client_id="motor_left", code=0x200)
     motor_right = MotorActor(serial, client_id="motor_right", code=0x201)

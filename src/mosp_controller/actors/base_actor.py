@@ -3,18 +3,18 @@
 import typing
 from abc import ABC, abstractmethod
 from ..mqtt.mqtt_data import ControlCommand
-from ..mqtt.mqtt_client import BasicMQTTClient
-from ..mqtt.mqtt_data import MQTTData
+from ..mqtt.mqtt_command_client import CommandReceiver, MQTTCommandClient
+
 
 from ..serial_interface.serial_interface import SerialInterface
 import mosp_controller.utils as utils
 
         
 
-class Actor(ABC):    
+class Actor(ABC, CommandReceiver):    
     def __init__(self, serial_interface: SerialInterface, client_id: str, topics_to_subscribe: typing.List[str]):
         self.serial_interface = serial_interface        
-        self.mqtt_client = MQTTActorClient(self, client_id, topics_to_subscribe)
+        self.mqtt_client = MQTTCommandClient(self, client_id, topics_to_subscribe)
         self.logger = utils.get_logger(self, client_id)
         
         # normally, actors should not receive sensor data, so we do not register them as sensors in the serial interface.
@@ -38,26 +38,3 @@ class Actor(ABC):
 
     
     
-
-    
-class MQTTActorClient(BasicMQTTClient):
-    def __init__(self, actor: Actor, client_id: str, topics_to_subscribe: typing.List[str]):
-        super().__init__(client_id, topics_to_subscribe)
-        self.actor = actor
-        self.logger = utils.get_logger(self, client_id)
-
-
-
-    def on_mqtt_data(self, data: MQTTData, topic: str) -> None:
-        """ The callback for when a message (command) is received from the broker"""
-        self.logger.debug(f"Received MQTT message: {data} from topic {topic}.")
-
-        if not isinstance(data, ControlCommand):
-            self.logger.debug("Received message is not a ControlCommand. Ignoring.")
-            return 
-        command = typing.cast(ControlCommand, data)
-        handleded = self.actor.on_command(command)
-        if handleded:
-            self.logger.debug("Command was handled by the actor.")            
-        else:
-            self.logger.debug("Command was NOT handled by the actor.")            
