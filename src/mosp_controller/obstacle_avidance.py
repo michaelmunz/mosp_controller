@@ -1,14 +1,13 @@
 import typing
 import utils
 from mqtt.mqtt_client import BasicMQTTClient
-from mqtt.mqtt_data import MQTTData
 
-from mosp_controller.mqtt.mqtt_data import ControlCommand
+from mosp_controller.mqtt.mqtt_data import ControlCommand, MotorCommand, MotorCommand, UltrasonicData, UltrasonicData
 
 
 class ObstacleAvoidance(BasicMQTTClient):
     def __init__(self, client_id: str):
-        super().__init__(client_id, topics_to_subscribe = ["sensors/distance/ultrasonic"]")
+        super().__init__(client_id, topics_to_subscribe = ["sensors/distance/ultrasonic"])
         self.logger = utils.get_logger(self, client_id)
 
     def on_mqtt_data(self, data: MQTTData, topic: str) -> None:
@@ -19,10 +18,10 @@ class ObstacleAvoidance(BasicMQTTClient):
             return
             
         ultrasonic_data = typing.cast(UltrasonicData, data)
-        dist = ultrasonic_data.distance
+        tof_us = ultrasonic_data.tof_us
         
-        if dist < 20:  # if distance is less than 20 cm, we consider it an obstacle
-            self.logger.info(f"Obstacle detected at {dist} cm! Stopping the platform.")
+        if tof_us < 20:  # if distance is less than 20 cm, we consider it an obstacle
+            self.logger.info(f"Obstacle detected at {tof_us} cm! Stopping the platform.")
             # Here you would send a command to stop the platform, e.g., publish a ControlCommand with zero speed.
             motor_left = MotorCommand(timestamp=utils.get_current_timestamp(), pwm=0)
             motor_right = MotorCommand(timestamp=utils.get_current_timestamp(), pwm=0)
