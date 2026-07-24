@@ -152,7 +152,7 @@ class IMUData(SensorData):
 class UltrasonicData(SensorData):
     tof_us: int
     dist_cm: int # distance in cm, calculated from tof_us   
-    TOF_TO_CM_SCALING = 58  # scaling factor to convert time-of-flight in microseconds to distance in centimeters
+    TOF_TO_CM_SCALING: int = 58  # scaling factor to convert time-of-flight in microseconds to distance in centimeters
     
     @staticmethod
     def from_bytes(bytes_data: bytes) -> 'UltrasonicData':

@@ -1,8 +1,8 @@
 import typing
-import utils
-from mqtt.mqtt_client import BasicMQTTClient
+from . import utils as utils
+from .mqtt.mqtt_client import BasicMQTTClient
 
-from mosp_controller.mqtt.mqtt_data import ControlCommand, MotorCommand, MotorCommand, UltrasonicData, UltrasonicData
+from mosp_controller.mqtt.mqtt_data import MQTTData, MotorCommand, MotorCommand, UltrasonicData, UltrasonicData
 
 
 class ObstacleAvoidance(BasicMQTTClient):

@@ -2,7 +2,7 @@ import typing
 
 from .obstacle_avidance import ObstacleAvoidance
 from .mqtt.mqtt_data import AutonomousModeCommand, ControlCommand, MotorCommand, PlatformFrequencyCommand, PlatformKinematicCommand, PlatformKinematicCommand
-from .mqtt.mqtt_command_client import CommandReceiver, MQTTCommandClient
+from .mqtt.mqtt_command_client import MQTTCommandClient
 from . import utils as utils
 from .serial_interface.serial_interface import SerialInterface
 
@@ -16,7 +16,7 @@ class Platform():
         self.code = code
         # self.mode = AutonomousModeCommand.MANUAL_MODE  # default mode is manual
         self.logger = utils.get_logger(self)
-        self.obstacle_avoidance = ObstacleAvoidance(serial_interface, client_id="obstacle_avoidance")
+        self.obstacle_avoidance = ObstacleAvoidance(client_id="obstacle_avoidance")
         
         
     def _set_mode(self, mode: int) -> None:
