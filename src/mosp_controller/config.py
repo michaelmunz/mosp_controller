@@ -10,10 +10,7 @@ class Configuration:
     serial_port: str |None
     baud_rate: int |None
     mqtt_host: str |None
-    mqtt_port: int |None
-    
-
-    
+    mqtt_port: int |None    
     
     def __init__(self, filename: str):
         self.config_filename = filename

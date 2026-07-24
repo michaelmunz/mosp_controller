@@ -64,9 +64,16 @@ def main(loglevel):
         if in_str =="":
             continue
         
+         
         cmds = in_str.split()
         
-        if cmds[0] == 'x':
+        
+        if cmds[0] == '?':
+            print("Available commands:")
+            print("  l <pwm> - Set left motor PWM value")
+            print("  r <pwm> - Set right motor PWM value")
+            print("  x - Exit the remote controller")
+        elif cmds[0] == 'x':
             logger.info("Exit command received. Stopping remote controller...")
             do_loop = False
         elif cmds[0] == 'l':
