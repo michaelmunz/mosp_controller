@@ -55,6 +55,33 @@ class PlatformFrequencyCommand(ControlCommand):
         return data
     
     
+class PlatformKinematicCommand(ControlCommand):
+    """ Command to control the kinematics of the two-wheel differential drive platform. 
+    It contains the velocity and the angular velocity of the platform, which will be converted to left and right motor commands by the platform actor.
+    
+    Attributes:
+        velocity: The linear velocity of the platform in m/s.
+        angular_velocity: The angular velocity of the platform in rad/s.
+    """
+    
+    velocity: float  # in m/s
+    angular_velocity: float  # in rad/s
+    
+    
+class AutonomousModeCommand(ControlCommand):
+    """ Command to set the autonomous mode of the platform. 
+    It contains the mode, which will be processed by the platform actor.
+    
+    Attributes:
+        mode: The autonomous mode of the platform. 0 = manual, 1 = autonomous.
+    """
+    
+    MANUAL_MODE = 0
+    FULL_AUTONOMOUS_MODE = 1
+    AVOID_OBSTACLES_MODE = 2
+    
+    mode: int  
+    
 class MotorCommand(ControlCommand):       
     pwm: int  # PWM value
     
