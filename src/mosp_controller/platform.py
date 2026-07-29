@@ -72,8 +72,8 @@ class Platform():
             
             self.logger.debug(f"Received EmergencyStopCommand: reason={command.reason}, active: {command.active}")
             if command.active:            
-                self.command_client.publish("commands/motor/left_motor", MotorCommand(timestamp=utils.get_current_timestamp(), pwm=0))
-                self.command_client.publish("commands/motor/right_motor", MotorCommand(timestamp=utils.get_current_timestamp(), pwm=0))
+                self.command_client.publish("commands/motor/motor_left", MotorCommand(timestamp=utils.get_current_timestamp(), pwm=0))
+                self.command_client.publish("commands/motor/motor_right", MotorCommand(timestamp=utils.get_current_timestamp(), pwm=0))
                 self.is_emergency_stop_active = True
             else:
                 self.is_emergency_stop_active = False
@@ -100,17 +100,17 @@ class Platform():
             return
 
         # Calculate PWM values for each motor
-        left_motor_pwm = int((command.velocity - (command.angular_velocity * WHEEL_BASE / 2)) * 100)  
-        right_motor_pwm = int((command.velocity + (command.angular_velocity * WHEEL_BASE / 2)) * 100)  
+        motor_pwm_left = int((command.velocity - (command.angular_velocity * WHEEL_BASE / 2)) * 100)  
+        motor_pwm_right = int((command.velocity + (command.angular_velocity * WHEEL_BASE / 2)) * 100)  
 
         # Limit PWM values to the maximum
-        left_motor_pwm = max(0, min(MAX_PWM, left_motor_pwm))
-        right_motor_pwm = max(0, min(MAX_PWM, right_motor_pwm))
+        motor_pwm_left = max(0, min(MAX_PWM, motor_pwm_left))
+        motor_pwm_right = max(0, min(MAX_PWM, motor_pwm_right))
 
         # Now send these commands to the respective motor actors via MQTT
-        self.command_client.publish("commands/motor/left_motor", MotorCommand(timestamp=utils.get_current_timestamp(), pwm=left_motor_pwm))
-        self.command_client.publish("commands/motor/right_motor", MotorCommand(timestamp=utils.get_current_timestamp(), pwm=right_motor_pwm))
-            
-            
+        self.command_client.publish("commands/motor/motor_left", MotorCommand(timestamp=utils.get_current_timestamp(), pwm=motor_pwm_left))
+        self.command_client.publish("commands/motor/motor_right", MotorCommand(timestamp=utils.get_current_timestamp(), pwm=motor_pwm_right))
+
+
     # write initial command to device (if needed)
     #serial.write(b"\x02\x63\x02\x28\x02\x8B\x00")
