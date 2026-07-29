@@ -31,7 +31,7 @@ class Configuration:
         self.mqtt_host = config.get("MQTT", "host", fallback=None)
         self.mqtt_port = config.getint("MQTT", "port", fallback=None)
         self.tof_to_mm_scaling = config.getint("SENSORS", "tof_to_mm_scaling", fallback=0)  
-        self.max_pwm = config.getint("MOTOR", "max_pwm", fallback=0)  
+        self.max_pwm = config.getint("PLATFORM", "max_pwm", fallback=0)
         
         
 

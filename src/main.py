@@ -173,31 +173,6 @@ def main(loglevel):
     # always set platform frequency! Otherwise, no sensor data will be received from the platform (IMU, rotations, distance sensors)
     controller.set_platform_frequency(120)    
     
-    
-    #controller.set_speed(motor_client_id=motor_left.get_client_id(), pwm=0)
-    # controller.set_speed(motor_client_id=motor_right.get_client_id(), pwm=0)
-    #sleep(1)
-    
-    
-    #controller.set_speed(motor_client_id=motor_left.get_client_id(), pwm=100)
-    #sleep(2)
-    
-    
-    #controller.set_speed(motor_client_id=motor_left.get_client_id(), pwm=0)    
-    #sleep(1)
-    
-    # logger.debug("Setting motor speeds...")
-    
-    # controller.set_speed(motor_client_id=motor_left.get_client_id(), speed=100)
-    # controller.set_speed(motor_client_id=motor_right.get_client_id(), speed=100)
-       
-    # sleep(4)
-    
-    # logger.debug("Setting motor speeds to zero...")
-    
-    # controller.set_speed(motor_client_id=motor_left.get_client_id(), speed=0)
-    # controller.set_speed(motor_client_id=motor_right.get_client_id(), speed=0)
-        
     while(True):
         pass
                             
