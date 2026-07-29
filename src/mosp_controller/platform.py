@@ -1,7 +1,9 @@
 import typing
 
+from src.mosp_controller.obstacle_detector import ObstacleDetector
+
 from .obstacle_avidance import ObstacleAvoidance
-from .mqtt.mqtt_data import AutonomousModeCommand, ControlCommand, MotorCommand, PlatformFrequencyCommand, PlatformKinematicCommand, PlatformKinematicCommand
+from .mqtt.mqtt_data import AutonomousModeCommand, ControlCommand, MotorCommand, PlatformFrequencyCommand, PlatformKinematicCommand, EmergencyStopCommand
 from .mqtt.mqtt_command_client import MQTTCommandClient
 from . import utils as utils
 from .serial_interface.serial_interface import SerialInterface
@@ -17,6 +19,8 @@ class Platform():
         # self.mode = AutonomousModeCommand.MANUAL_MODE  # default mode is manual
         self.logger = utils.get_logger(self)
         self.obstacle_avoidance = ObstacleAvoidance(client_id="obstacle_avoidance")
+        self.obstacle_detector = ObstacleDetector(client_id="obstacle_detector")
+        self.is_emergency_stop_active = False  # Flag to indicate if emergency stop is active
         
         
     def _set_mode(self, mode: int) -> None:
@@ -54,6 +58,7 @@ class Platform():
                     
             return True
         
+        
         elif isinstance(command, AutonomousModeCommand) == True:
             command = typing.cast(AutonomousModeCommand, command)
             self.logger.debug(f"Received AutonomousModeCommand: mode={command.mode}")
@@ -62,6 +67,18 @@ class Platform():
                     
             return True
         
+        elif isinstance(command, EmergencyStopCommand) == True:
+            command = typing.cast(EmergencyStopCommand, command)
+            
+            self.logger.debug(f"Received EmergencyStopCommand: reason={command.reason}, active: {command.active}")
+            if command.active:            
+                self.command_client.publish("commands/motor/left_motor", MotorCommand(timestamp=utils.get_current_timestamp(), pwm=0))
+                self.command_client.publish("commands/motor/right_motor", MotorCommand(timestamp=utils.get_current_timestamp(), pwm=0))
+                self.is_emergency_stop_active = True
+            else:
+                self.is_emergency_stop_active = False
+            
+            return True
         else:
             return False
         
@@ -77,6 +94,10 @@ class Platform():
         # Assuming a simple two-wheel differential drive model
         WHEEL_BASE = 0.135  # distance between the two wheels in meters 
         MAX_PWM = 255  # maximum PWM value 
+        
+        if self.is_emergency_stop_active:
+            self.logger.warning("Emergency stop is active. Ignoring kinematic command.")
+            return
 
         # Calculate PWM values for each motor
         left_motor_pwm = int((command.velocity - (command.angular_velocity * WHEEL_BASE / 2)) * 100)  
@@ -87,8 +108,8 @@ class Platform():
         right_motor_pwm = max(0, min(MAX_PWM, right_motor_pwm))
 
         # Now send these commands to the respective motor actors via MQTT
-        self.command_client.publish(f"commands/motor/left_motor", MotorCommand(timestamp=utils.get_current_timestamp(), pwm=left_motor_pwm))
-        self.command_client.publish(f"commands/motor/right_motor", MotorCommand(timestamp=utils.get_current_timestamp(), pwm=right_motor_pwm))
+        self.command_client.publish("commands/motor/left_motor", MotorCommand(timestamp=utils.get_current_timestamp(), pwm=left_motor_pwm))
+        self.command_client.publish("commands/motor/right_motor", MotorCommand(timestamp=utils.get_current_timestamp(), pwm=right_motor_pwm))
             
             
     # write initial command to device (if needed)

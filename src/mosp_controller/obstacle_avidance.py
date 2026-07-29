@@ -2,12 +2,12 @@ import typing
 from . import utils as utils
 from .mqtt.mqtt_client import BasicMQTTClient
 
-from mosp_controller.mqtt.mqtt_data import MQTTData, MotorCommand, MotorCommand, UltrasonicData, UltrasonicData
+from mosp_controller.mqtt.mqtt_data import EmergencyStopCommand, MQTTData, ObstacleData
 
 
 class ObstacleAvoidance(BasicMQTTClient):
     def __init__(self, client_id: str):
-        super().__init__(client_id, topics_to_subscribe = ["sensors/distance/ultrasonic"])
+        super().__init__(client_id, topics_to_subscribe = ["sensors/obstacles"])
         self.logger = utils.get_logger(self, client_id)
         self.enabled = False  # Obstacle avoidance is disabled by default
         
@@ -26,17 +26,16 @@ class ObstacleAvoidance(BasicMQTTClient):
         if not self.enabled:
             return
         
-        if not isinstance(data, UltrasonicData):
-            self.logger.debug("Received message is not a UltrasonicData. Ignoring.")
+        if not isinstance(data, ObstacleData):
+            self.logger.debug("Received message is not an ObstacleData. Ignoring.")
             return
             
-        ultrasonic_data = typing.cast(UltrasonicData, data)
-        tof_us = ultrasonic_data.tof_us
+        obstacle_data = typing.cast(ObstacleData, data)
+        distance_mm = obstacle_data.distance_mm 
         
-        if tof_us < 20:  # if distance is less than 20 cm, we consider it an obstacle
-            self.logger.info(f"Obstacle detected at {tof_us} cm! Stopping the platform.")
+        if distance_mm < 5:  # if distance is less than this threshold, we consider it an obstacle to avoid
+            self.logger.info(f"Obstacle detected at {distance_mm} mm from sensors {obstacle_data.sources}! Stopping the platform.")
             # Here you would send a command to stop the platform, e.g., publish a ControlCommand with zero speed.
-            motor_left = MotorCommand(timestamp=utils.get_current_timestamp(), pwm=0)
-            motor_right = MotorCommand(timestamp=utils.get_current_timestamp(), pwm=0)
-            self.publish("commands/motor/left_motor", motor_left)
-            self.publish("commands/motor/right_motor", motor_right)
+            obstacle_data = EmergencyStopCommand(timestamp=utils.get_current_timestamp(), reason="obstacle")
+            self.publish("commands/platform/emergency_stop", obstacle_data)
+            
