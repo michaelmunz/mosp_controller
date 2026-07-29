@@ -88,6 +88,12 @@ while True:
                     rev = int.from_bytes(decoded[6:10], "little", signed=True)
                     print("Drehzahl rechts", rev)
                     count_0630 += 1
+                    
+                                    # --- Drehzahl ---
+                if code == 0x0635:
+                    rev = int.from_bytes(decoded[6:10], "little", signed=True)
+                    print("Drehzahl links", rev)
+                    count_0630 += 1
 
                 # --- IMU Paket ---
                 if code == 0x00B4:
