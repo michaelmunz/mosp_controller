@@ -6,7 +6,7 @@ Wants=network-online.target
 [Service]
 Type=simple
 WorkingDirectory=/home/pi/mosp/mosp_controller
-ExecStart=run.sh
+ExecStart=/home/pi/mosp/mosp_controller/run.sh
 User=pi
 Restart=on-failure
 
