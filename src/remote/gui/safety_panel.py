@@ -9,23 +9,47 @@ from mosp_controller.mqtt.mqtt_data import EmergencyStopCommand, ObstacleData
 class EmergencyStopPanel(ttk.Frame):
     """Notstop-Button plus Anzeige des zuletzt empfangenen EmergencyStopCommand,
     unabhängig davon ob er lokal ausgelöst oder von anderswo (z.B. Hindernisvermeidung)
-    gesendet wurde."""
+    gesendet wurde.
 
-    def __init__(self, master, on_stop: typing.Callable[[], None], **kwargs):
+    Der Button ist ein Toggle: ein erster Klick löst den Notstop aus
+    (active=True), ein erneuter Klick hebt ihn wieder auf (active=False) und
+    der Button kehrt zur normalen Darstellung zurück. Der Zustand wird aus dem
+    zuletzt empfangenen EmergencyStopCommand übernommen (statt lokal
+    mitgezählt), damit ein von woanders gesendeter Notstop den Button
+    ebenfalls als aktiv anzeigt.
+    """
+
+    def __init__(self, master, on_toggle: typing.Callable[[bool], None], **kwargs):
         super().__init__(master, **kwargs)
+        self._on_toggle = on_toggle
+        self._active = False
 
         style = ttk.Style(self)
         style.configure("EmergencyStop.TButton", foreground="#ffffff", background="#cc3333")
+        style.configure("EmergencyStopActive.TButton", foreground="#ffffff", background="#661a1a")
 
-        ttk.Button(
-            self, text="NOTSTOP", style="EmergencyStop.TButton", command=on_stop,
-        ).pack(fill="x")
+        self._button = ttk.Button(
+            self, text="NOTSTOP", style="EmergencyStop.TButton", command=self._on_click,
+        )
+        self._button.pack(fill="x")
 
         self._status_var = tk.StringVar(value="Kein Notstop aktiv")
         ttk.Label(self, textvariable=self._status_var, foreground="#cc3333").pack(anchor="w", pady=(4, 0))
 
+    def _on_click(self) -> None:
+        self._on_toggle(not self._active)
+
+    def set_enabled(self, enabled: bool) -> None:
+        self._button.state(["!disabled" if enabled else "disabled"])
+
     def show_stop(self, command: EmergencyStopCommand) -> None:
-        self._status_var.set(f"NOTSTOP: {command.reason}")
+        self._active = command.active
+        if self._active:
+            self._button.configure(style="EmergencyStopActive.TButton")
+            self._status_var.set(f"NOTSTOP AKTIV: {command.reason}")
+        else:
+            self._button.configure(style="EmergencyStop.TButton")
+            self._status_var.set("Kein Notstop aktiv")
 
 
 class ObstaclePanel(ttk.Frame):

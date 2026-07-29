@@ -101,9 +101,12 @@ class GuiControllerClient(BasicMQTTClient):
         timestamp = utils.get_current_timestamp()
         self.publish(TOPIC_PLATFORM_MODE, AutonomousModeCommand(timestamp=timestamp, mode=mode))
 
-    def send_emergency_stop(self, reason: str) -> None:
+    def send_emergency_stop(self, reason: str, active: bool) -> None:
         timestamp = utils.get_current_timestamp()
-        self.publish(TOPIC_EMERGENCY_STOP, EmergencyStopCommand(timestamp=timestamp, reason=reason))
+        self.publish(
+            TOPIC_EMERGENCY_STOP,
+            EmergencyStopCommand(timestamp=timestamp, reason=reason, active=active),
+        )
 
 
 class GuiApp(tk.Tk):
@@ -146,11 +149,11 @@ class GuiApp(tk.Tk):
         mode_combo.pack(side="left")
         mode_combo.bind("<<ComboboxSelected>>", self._on_mode_selected)
 
-        slider_frame = ttk.LabelFrame(left_frame, text="Vereinfachte Steuerung", padding=10)
+        slider_frame = ttk.LabelFrame(left_frame, text="Steuerung", padding=10)
         slider_frame.pack(pady=(10, 0))
-        slider_pad = SliderPad(slider_frame)
-        slider_pad.pack()
-        slider_pad.set_callback(self._on_joystick)
+        self._slider_pad = SliderPad(slider_frame)
+        self._slider_pad.pack()
+        self._slider_pad.set_callback(self._on_joystick)
 
         right_frame = ttk.Frame(self, padding=10)
         right_frame.grid(row=0, column=1, sticky="n")
@@ -171,22 +174,26 @@ class GuiApp(tk.Tk):
         bottom_frame = ttk.Frame(self, padding=10)
         bottom_frame.grid(row=1, column=0, columnspan=2, sticky="ew")
 
-        self._estop_panel = EmergencyStopPanel(bottom_frame, on_stop=self._on_emergency_stop)
+        self._estop_panel = EmergencyStopPanel(bottom_frame, on_toggle=self._on_emergency_stop_toggle)
         self._estop_panel.pack(side="left", padx=(0, 10))
 
         self._obstacle_panel = ObstaclePanel(bottom_frame)
         self._obstacle_panel.pack(side="left", fill="both", expand=True)
+
+        self._estop_panel.set_enabled(self._mode_var.get() != "Manuell")
 
     def _on_joystick(self, x: float, y: float) -> None:
         self._target_x = x
         self._target_y = y
 
     def _on_mode_selected(self, event: "tk.Event[ttk.Combobox]") -> None:
-        mode = PLATFORM_MODES[self._mode_var.get()]
-        self._mqtt_client.send_platform_mode(mode)
+        mode_label = self._mode_var.get()
+        self._estop_panel.set_enabled(mode_label != "Manuell")
+        self._mqtt_client.send_platform_mode(PLATFORM_MODES[mode_label])
 
-    def _on_emergency_stop(self) -> None:
-        self._mqtt_client.send_emergency_stop(reason="manual")
+    def _on_emergency_stop_toggle(self, active: bool) -> None:
+        reason = "manual" if active else "manual_release"
+        self._mqtt_client.send_emergency_stop(reason=reason, active=active)
 
     def _drain_queue(self) -> None:
         while True:
@@ -211,6 +218,8 @@ class GuiApp(tk.Tk):
             self._obstacle_panel.add(data)
         elif topic == TOPIC_EMERGENCY_STOP and isinstance(data, EmergencyStopCommand):
             self._estop_panel.show_stop(data)
+            if data.active:
+                self._slider_pad.stop()
 
     def _motor_send_tick(self) -> None:
         left_norm, right_norm = mix_arcade_drive(self._target_x, self._target_y)

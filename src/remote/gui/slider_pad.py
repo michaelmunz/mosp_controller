@@ -28,6 +28,7 @@ class SliderPad(ttk.Frame):
         )
         self._speed_scale.set(0.0)
         self._speed_scale.pack()
+        ttk.Button(speed_frame, text="Stop", command=self.stop).pack(pady=(4, 0), fill="x")
 
         steer_frame = ttk.Frame(self)
         steer_frame.pack(side="left", anchor="s")
@@ -42,6 +43,11 @@ class SliderPad(ttk.Frame):
 
     def set_callback(self, fn: typing.Callable[[float, float], None]) -> None:
         self._callback = fn
+
+    def stop(self) -> None:
+        """Reset speed to 0 and re-center steering, reporting the change like a normal drag/release."""
+        self._speed_scale.set(0.0)
+        self._steer_scale.set(0.0)
 
     def _on_speed_change(self, value: str) -> None:
         self._y = float(value)
