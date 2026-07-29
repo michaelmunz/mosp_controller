@@ -19,37 +19,43 @@ class EmergencyStopPanel(ttk.Frame):
     ebenfalls als aktiv anzeigt.
     """
 
+    _COLORS_INACTIVE = {"background": "#888888", "foreground": "#cc3333"}
+    _COLORS_ACTIVE = {"background": "#cc3333", "foreground": "#ffffff"}
+
     def __init__(self, master, on_toggle: typing.Callable[[bool], None], **kwargs):
         super().__init__(master, **kwargs)
         self._on_toggle = on_toggle
         self._active = False
 
-        style = ttk.Style(self)
-        style.configure("EmergencyStop.TButton", foreground="#ffffff", background="#cc3333")
-        style.configure("EmergencyStopActive.TButton", foreground="#ffffff", background="#661a1a")
-
-        self._button = ttk.Button(
-            self, text="NOTSTOP", style="EmergencyStop.TButton", command=self._on_click,
-        )
+        # ttk.Button ignores the background color on Windows' native theme
+        # (vista/winnative), so a plain tk.Button is used here instead - it
+        # reliably shows the gray/red background on every platform.
+        self._button = tk.Button(self, text="NOTSTOP", command=self._on_click)
         self._button.pack(fill="x")
+        self._apply_colors(self._COLORS_INACTIVE)
 
-        self._status_var = tk.StringVar(value="Kein Notstop aktiv")
+        self._status_var = tk.StringVar(value="")
         ttk.Label(self, textvariable=self._status_var, foreground="#cc3333").pack(anchor="w", pady=(4, 0))
+
+    def _apply_colors(self, colors: typing.Dict[str, str]) -> None:
+        self._button.configure(
+            background=colors["background"],
+            foreground=colors["foreground"],
+            activebackground=colors["background"],
+            activeforeground=colors["foreground"],
+            disabledforeground=colors["foreground"],
+        )
 
     def _on_click(self) -> None:
         self._on_toggle(not self._active)
 
     def set_enabled(self, enabled: bool) -> None:
-        self._button.state(["!disabled" if enabled else "disabled"])
+        self._button.configure(state="normal" if enabled else "disabled")
 
     def show_stop(self, command: EmergencyStopCommand) -> None:
         self._active = command.active
-        if self._active:
-            self._button.configure(style="EmergencyStopActive.TButton")
-            self._status_var.set(f"NOTSTOP AKTIV: {command.reason}")
-        else:
-            self._button.configure(style="EmergencyStop.TButton")
-            self._status_var.set("Kein Notstop aktiv")
+        self._apply_colors(self._COLORS_ACTIVE if self._active else self._COLORS_INACTIVE)
+        self._status_var.set(command.reason if self._active else "")
 
 
 class ObstaclePanel(ttk.Frame):

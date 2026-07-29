@@ -29,7 +29,7 @@ class Configuration:
         self.baud_rate = config.getint("SERIAL", "baud_rate", fallback=None)
         self.mqtt_host = config.get("MQTT", "host", fallback=None)
         self.mqtt_port = config.getint("MQTT", "port", fallback=None)
-        self.tof_to_cm_scaling = config.getint("SENSORS", "tof_to_mm_scaling", fallback=580)  
+        self.tof_to_mm_scaling = config.getint("SENSORS", "tof_to_mm_scaling", fallback=580)  
         
         
 
