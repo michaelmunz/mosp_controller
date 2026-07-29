@@ -1,6 +1,7 @@
 from typing import ClassVar, Union
 import json
 from pydantic import BaseModel
+from .. import config as config
 
 
 class MQTTData(BaseModel):
@@ -151,8 +152,9 @@ class IMUData(SensorData):
 
 class UltrasonicData(SensorData):
     tof_us: int
-    dist_cm: int # distance in cm, calculated from tof_us   
-    TOF_TO_CM_SCALING: ClassVar[int] = 58  # scaling factor to convert time-of-flight in microseconds to distance in centimeters
+    dist_mm: int # distance in mm, calculated from tof_us   
+    tof_to_cm_scaling: ClassVar[int] = config.CONFIG.tof_to_cm_scaling  # scaling factor to convert time-of-flight in microseconds to distance in centimeters
+    
     
     @staticmethod
     def from_bytes(bytes_data: bytes) -> 'UltrasonicData':

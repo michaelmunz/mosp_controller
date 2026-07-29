@@ -10,7 +10,9 @@ class Configuration:
     serial_port: str |None
     baud_rate: int |None
     mqtt_host: str |None
-    mqtt_port: int |None    
+    mqtt_port: int |None   
+    tof_to_mm_scaling: int 
+     
     
     def __init__(self, filename: str):
         self.config_filename = filename
@@ -27,6 +29,9 @@ class Configuration:
         self.baud_rate = config.getint("SERIAL", "baud_rate", fallback=None)
         self.mqtt_host = config.get("MQTT", "host", fallback=None)
         self.mqtt_port = config.getint("MQTT", "port", fallback=None)
+        self.tof_to_cm_scaling = config.getint("SENSORS", "tof_to_mm_scaling", fallback=580)  
+        
+        
 
         
     @staticmethod
