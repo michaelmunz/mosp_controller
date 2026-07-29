@@ -128,7 +128,7 @@ class GuiApp(tk.Tk):
         self._poll_job = self.after(QUEUE_POLL_INTERVAL_MS, self._drain_queue)
         self._motor_job = self.after(MOTOR_SEND_INTERVAL_MS, self._motor_send_tick)
         
-        self._max_pwm = config.CONFIG.max_pwm  # Get max_pwm from config
+        self._max_pwm: int = config.CONFIG.max_pwm  # Get max_pwm from config
 
     def _build_widgets(self) -> None:
         left_frame = ttk.Frame(self, padding=10)
@@ -225,8 +225,8 @@ class GuiApp(tk.Tk):
 
     def _motor_send_tick(self) -> None:
         left_norm, right_norm = mix_arcade_drive(self._target_x, self._target_y)
-        pwm_left = int(round(_clamp(left_norm * MAX_PWM, -MAX_PWM, MAX_PWM)))
-        pwm_right = int(round(_clamp(right_norm * MAX_PWM, -MAX_PWM, MAX_PWM)))
+        pwm_left = int(round(_clamp(left_norm * self._max_pwm, -self._max_pwm, self._max_pwm)))
+        pwm_right = int(round(_clamp(right_norm * self._max_pwm, -self._max_pwm, self._max_pwm)))
 
         current = (pwm_left, pwm_right)
         if current != self._last_sent_pwm:
