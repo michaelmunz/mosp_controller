@@ -31,8 +31,8 @@ TOPIC_OBSTACLES = "sensors/obstacles"
 
 TOPIC_MOTOR_LEFT = "commands/motor/motor_left"
 TOPIC_MOTOR_RIGHT = "commands/motor/motor_right"
-TOPIC_PLATFORM_MODE = "commands/general/platform"
-TOPIC_EMERGENCY_STOP = "commands/platform/emergency_stop"
+TOPIC_PLATFORM = "commands/platform"
+
 
 PLATFORM_MODES = {
     "Manuell": AutonomousModeCommand.MANUAL_MODE,
@@ -80,7 +80,8 @@ class GuiControllerClient(BasicMQTTClient):
                 TOPIC_ROTATIONS_RIGHT,
                 TOPIC_ULTRASONIC,
                 TOPIC_OBSTACLES,
-                TOPIC_EMERGENCY_STOP,
+                TOPIC_PLATFORM
+                
             ],
         )
         self.logger = utils.get_logger(self)
@@ -99,12 +100,12 @@ class GuiControllerClient(BasicMQTTClient):
 
     def send_platform_mode(self, mode: int) -> None:
         timestamp = utils.get_current_timestamp()
-        self.publish(TOPIC_PLATFORM_MODE, AutonomousModeCommand(timestamp=timestamp, mode=mode))
+        self.publish(TOPIC_PLATFORM, AutonomousModeCommand(timestamp=timestamp, mode=mode))
 
     def send_emergency_stop(self, reason: str, active: bool) -> None:
         timestamp = utils.get_current_timestamp()
         self.publish(
-            TOPIC_EMERGENCY_STOP,
+            TOPIC_PLATFORM,
             EmergencyStopCommand(timestamp=timestamp, reason=reason, active=active),
         )
 
