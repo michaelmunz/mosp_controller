@@ -1,3 +1,4 @@
+import logging
 from typing import ClassVar, Union
 import json
 from pydantic import BaseModel
@@ -17,14 +18,27 @@ class MQTTData(BaseModel):
     @classmethod
     def from_json(cls, json_str: str) -> 'MQTTData':
         
-        json_dict = json.loads(json_str)
+        logger = logging.getLogger(__name__)
+        try:
+            json_dict = json.loads(json_str)
+        except json.JSONDecodeError as e:            
+            errorstr = f"Failed to decode JSON string: {json_str}. Error: {e}"
+            logger.error(errorstr)
+            raise ValueError(errorstr)
         classname = json_dict.get('classname', None)
         if classname is None:
-            raise ValueError("JSON string does not contain 'classname' field.")
+            errorstr = f"JSON string does not contain 'classname' field: {json_str}"
+            logger.error(errorstr)  
+            raise ValueError(errorstr)
         
         glob = globals()
         class_to_create = glob[classname]
-        data = class_to_create.model_validate_json(json_str)
+        try:
+            data = class_to_create.model_validate_json(json_str)
+        except Exception as e:
+            errorstr = f"Failed to validate JSON string for class {classname}: {json_str}. Error: {e}"
+            logger.error(errorstr)
+            raise ValueError(errorstr)
         return data
 
 class SensorData(MQTTData):       
