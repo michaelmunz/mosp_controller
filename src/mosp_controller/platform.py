@@ -24,6 +24,9 @@ class Platform():
         self.is_emergency_stop_active = False  # Flag to indicate if emergency stop is active
         
         
+    def get_client_id(self) -> str:
+        return self.command_client.client_id
+        
     def _set_mode(self, mode: int) -> None:
         """Set the autonomous mode of the platform."""
         if mode in [AutonomousModeCommand.MANUAL_MODE, AutonomousModeCommand.FULL_AUTONOMOUS_MODE, AutonomousModeCommand.AVOID_OBSTACLES_MODE]:
