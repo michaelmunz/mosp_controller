@@ -79,8 +79,8 @@ while True:
                 # --- Entfernung ---
                 if code == 0x0601:
                     dist = int.from_bytes(decoded[6:10], "little", signed=True)
-                    print("Entfernung in cm", dist/58)
-                    print("tof_us", dist)
+                    #print("Entfernung in cm", dist/58)
+                    #print("tof_us", dist)
                     count_0630 += 1
 
                 # --- Drehzahl ---
@@ -104,7 +104,7 @@ while True:
                     ay_val = int.from_bytes(decoded[8:10], "little", signed=True)
                     az_val = int.from_bytes(decoded[10:12], "little", signed=True)
 
-                    print(f"t={t:.3f}s  ax={ax_val}  ay={ay_val}  az={az_val}")
+                    #print(f"t={t:.3f}s  ax={ax_val}  ay={ay_val}  az={az_val}")
 
                     if USE_PLOT:
                         # --- In Plot-Puffer schieben ---
