@@ -18,8 +18,8 @@ def main(loglevel, config_filename):
 
 
 if __name__ == "__main__":
-    #default_config = os.path.join(os.path.dirname(__file__), "config_remote.ini")
-    default_config = os.path.join(os.path.dirname(__file__), "config.ini")
+    default_config = os.path.join(os.path.dirname(__file__), "config_remote.ini")
+    #default_config = os.path.join(os.path.dirname(__file__), "config.ini")
 
     parser = argparse.ArgumentParser()
     parser.add_argument('--loglevel', type=str, default='INFO', help='Logging level (e.g., DEBUG, INFO, WARNING, ERROR)')
