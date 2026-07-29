@@ -1,4 +1,4 @@
-from threading import Thread
+from threading import Lock, Thread
 from typing import Union
 from typing import Protocol
 import serial 
@@ -37,6 +37,7 @@ class SerialInterface:
     
         self.buffer = bytearray()
         self.clients = {}
+        self._write_lock = Lock()
         
         self.continue_reading = True
         
@@ -55,9 +56,14 @@ class SerialInterface:
         
     def write_raw(self, data: bytes) -> None:
         """Write raw bytes to the serial port.
+
+        Multiple actors (e.g. motor_left/motor_right) each run on their own MQTT
+        client thread and can call this concurrently on the same underlying
+        serial.Serial - the lock keeps two frames from interleaving on the wire.
         """
         if self.ser is not None:
-            self.ser.write(data)
+            with self._write_lock:
+                self.ser.write(data)
         
     def read_raw(self, size: int = 1) -> bytes:
         """ Read raw bytes from the serial port.
