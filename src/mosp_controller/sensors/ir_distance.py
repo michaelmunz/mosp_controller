@@ -22,8 +22,11 @@ class IRDistance(Sensor):
         self.logger.debug(f"t={t:.3f}s distance={distance_data.distance_mm} mm")
         
         # use the original timestamp for transmitting the sensor data            
-        self.mqtt_publisher.publish(f"sensors/distance/{self.get_client_id()}", distance_data)
+        self.mqtt_publisher.publish(self.get_topic(), distance_data)
         return True
 
+
+    def get_topic(self) -> str:
+        return f"sensors/distance/{self.get_client_id()}"
 
             

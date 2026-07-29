@@ -29,6 +29,11 @@ class Sensor(ABC):
         return self.mqtt_publisher.client_id
 
 
+    @abstractmethod
+    def get_topic(self) -> str:
+        """Return the MQTT topic for this sensor."""
+        pass
+
 
 class SensorPublisher(BasicMQTTClient):
     def __init__(self, sensor: Sensor, client_id: str, topics_to_subscribe: typing.List[str] = []):

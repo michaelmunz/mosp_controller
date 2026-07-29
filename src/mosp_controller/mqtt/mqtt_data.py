@@ -34,6 +34,14 @@ class SensorData(MQTTData):
 
 class ControlCommand(MQTTData):    
     timestamp: int    
+    
+    
+class MOSPConfiguration(MQTTData):
+    """ Respresents the current configuration of the MOST platform: sensors, actors and their topics, etc."""
+    
+    sensors: list[dict]  # List of sensors with their configuration
+    actors: list[dict]   # List of actors with their configuration
+    platform: dict 
 
 #######
 # Below are some specific data classes. They can be extended as needed.

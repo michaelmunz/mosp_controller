@@ -37,5 +37,8 @@ class ObstacleAvoidance(BasicMQTTClient):
             self.logger.info(f"Obstacle detected at {distance_mm} mm from sensors {obstacle_data.sources}! Stopping the platform.")
             # Here you would send a command to stop the platform, e.g., publish a ControlCommand with zero speed.
             obstacle_data = EmergencyStopCommand(timestamp=utils.get_current_timestamp(), reason="obstacle")
-            self.publish("commands/platform/emergency_stop", obstacle_data)
+            self.publish(self.get_topic(), obstacle_data)
             
+            
+    def get_topic(self) -> str:
+        return "sensors/platform/emergency_stop"

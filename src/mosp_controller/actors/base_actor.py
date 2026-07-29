@@ -36,5 +36,9 @@ class Actor(ABC, CommandReceiver):
         self.serial_interface.encode_and_write(byte_data)  
             
 
+    def get_command_topics(self) -> typing.List[str]:
+        """Return the list of MQTT topics this actor is subscribed to."""
+        return self.mqtt_client.topics_to_subscribe
+    
     
     

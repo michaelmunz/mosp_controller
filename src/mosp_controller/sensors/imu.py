@@ -24,8 +24,12 @@ class IMU(Sensor):
         self.logger.debug(f"t={t:.3f}s  ax={imu_data.ax}  ay={imu_data.ay}  az={imu_data.az}")
         
         # use the original timestamp for transmitting the sensor data            
-        self.mqtt_publisher.publish(f"sensors/odometry/{self.get_client_id()}", imu_data)
+        self.mqtt_publisher.publish(self.get_topic(), imu_data)
         return True
+    
+    
+    def get_topic(self) -> str:
+        return f"sensors/odometry/{self.get_client_id()}"
             
 
             

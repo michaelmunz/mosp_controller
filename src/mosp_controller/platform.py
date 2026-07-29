@@ -2,7 +2,7 @@ import typing
 
 from .obstacle_detector import ObstacleDetector
 
-from .obstacle_avidance import ObstacleAvoidance
+from .obstacle_avoidance import ObstacleAvoidance
 from .mqtt.mqtt_data import AutonomousModeCommand, ControlCommand, MotorCommand, PlatformFrequencyCommand, PlatformKinematicCommand, EmergencyStopCommand
 from .mqtt.mqtt_command_client import MQTTCommandClient
 from . import utils as utils
@@ -10,7 +10,7 @@ from .serial_interface.serial_interface import SerialInterface
 
 
 class Platform():
-    """ class for controlling a platform device via MQTT and serial interface.Acceps basic commands to set the platform frequency.
+    """ class for controlling a platform device via MQTT and serial interface.Accepts basic commands to set the platform frequency.
     Additionally, we can control the kinematic model of the platform (two wheel differential drive) by sending commands to the two motors. The platform actor will then convert these commands into motor commands and send them to the respective motor actors. This allows for coordinated control of the platform's movement based on high-level commands, while still leveraging the existing motor actors for low-level motor control.
     """
     def __init__(self, serial_interface: SerialInterface, code: int, client_id: str):         
@@ -115,3 +115,9 @@ class Platform():
 
     # write initial command to device (if needed)
     #serial.write(b"\x02\x63\x02\x28\x02\x8B\x00")
+    
+    
+    
+    def get_command_topics(self) -> typing.List[str]:
+        """Return the list of MQTT topics this platform is subscribed to."""
+        return self.command_client.topics_to_subscribe
