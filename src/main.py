@@ -174,7 +174,7 @@ def main(loglevel):
     controller.set_platform_frequency(120)    
     
     while(True):
-        pass
+        sleep(1)
                             
 
 if __name__ == "__main__":
