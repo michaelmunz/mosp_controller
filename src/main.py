@@ -16,9 +16,9 @@ from mosp_controller.sensors.rotations import Rotations
 from mosp_controller.sensors.ir_distance import IRDistance
 
 from mosp_controller import config as config
-from src.mosp_controller.actors.base_actor import Actor
-from src.mosp_controller.mqtt.mqtt_data import MOSPConfiguration
-from src.mosp_controller.sensors.base_sensor import Sensor
+from mosp_controller.actors.base_actor import Actor
+from mosp_controller.mqtt.mqtt_data import MOSPConfiguration
+from mosp_controller.sensors.base_sensor import Sensor
 
 OS_WINDOWS = False
 USE_DOCKERIZED = False
