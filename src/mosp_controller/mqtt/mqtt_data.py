@@ -106,6 +106,15 @@ class MotorCommand(ControlCommand):
     
     
     
+class EmergencyStopCommand(ControlCommand):
+    """ Command to stop the platform immediately. 
+    It will be processed by the platform actor.
+    """
+    reason: str  # Reason for the emergency stop, e.g., "obstacle detected", "manual stop", etc.
+    active: bool = True  # Flag to indicate if the emergency stop is active. Default is True.
+    
+    
+################################################################    
 ## Sensor Data (FROM serial)
 
 # each packet has the following structure:
@@ -119,6 +128,9 @@ class DistanceData(SensorData):
         timestamp = int.from_bytes(bytes_data[2:6], "little", signed=False)
         dist_mm = int(int.from_bytes(bytes_data[6:10], "little", signed=False)*10/58) # convert to mm
         return DistanceData(timestamp=timestamp, distance_mm=dist_mm, code=code)
+    
+    
+
     
     
     
@@ -161,9 +173,22 @@ class UltrasonicData(SensorData):
         code = int.from_bytes(bytes_data[0:2], "little", signed=False)       
         timestamp = int.from_bytes(bytes_data[2:6], "little", signed=False)
         tof_us = int.from_bytes(bytes_data[6:10], "little", signed=False)
-        dist_cm = tof_us // UltrasonicData.TOF_TO_CM_SCALING  # convert to cm
-        return UltrasonicData(timestamp=timestamp, tof_us=tof_us, dist_cm=dist_cm, code=code)
+        dist_mm = tof_us * 10 // UltrasonicData.tof_to_cm_scaling  # convert to mm
+        return UltrasonicData(timestamp=timestamp, tof_us=tof_us, dist_mm=dist_mm, code=code)
 
+
+
+class ObstacleData(MQTTData):
+    """ Data class for obstacle detection data. 
+    It contains the distance to the nearest obstacle in millimeters.
+    
+    Attributes:
+        distance_mm: The distance to the nearest obstacle in millimeters.
+    """
+    
+    distance_mm: int
+    sources: list[str]  # sources of the obstacle data, e.g., "ultrasonic", "ir_distance", etc.
+    
 
 if __name__ == "__main__":
     # Example usage
