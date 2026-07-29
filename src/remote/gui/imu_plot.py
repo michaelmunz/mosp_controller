@@ -4,11 +4,13 @@ import tkinter as tk
 
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 from matplotlib.figure import Figure
+from matplotlib.ticker import MultipleLocator
 
 from mosp_controller.mqtt.mqtt_data import IMUData
 
 BUFFER_LEN = 200
 REDRAW_INTERVAL_MS = 200
+X_TICK_STEP = 50
 
 
 class IMUPanel(ttk.Frame):
@@ -37,6 +39,8 @@ class IMUPanel(ttk.Frame):
         self._plot = self._figure.add_subplot(111)
         self._plot.set_xlabel("Sample")
         self._plot.set_ylabel("Beschleunigung (raw)")
+        self._plot.xaxis.set_major_locator(MultipleLocator(X_TICK_STEP))
+        self._plot.set_xlim(0, BUFFER_LEN)
         (self._line_ax,) = self._plot.plot([], [], label="ax")
         (self._line_ay,) = self._plot.plot([], [], label="ay")
         (self._line_az,) = self._plot.plot([], [], label="az")
@@ -66,8 +70,11 @@ class IMUPanel(ttk.Frame):
             self._line_ay.set_data(self._t_buf, self._ay_buf)
             self._line_az.set_data(self._t_buf, self._az_buf)
 
+            x_max = max(BUFFER_LEN, self._sample_index)
+            self._plot.set_xlim(x_max - BUFFER_LEN, x_max)
+
             self._plot.relim()
-            self._plot.autoscale_view()
+            self._plot.autoscale_view(scalex=False)
             self._canvas.draw_idle()
             self._dirty = False
 
