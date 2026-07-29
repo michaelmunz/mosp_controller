@@ -37,4 +37,4 @@ class UltrasonicDisplay(ttk.Frame):
 
     def update(self, data: UltrasonicData) -> None:
         self._us_var.set(f"{data.tof_us} µs")
-        self._cm_var.set(f"≈ {data.dist_cm} cm")
+        self._cm_var.set(f"≈ {data.dist_mm} mm")

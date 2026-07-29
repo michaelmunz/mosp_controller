@@ -12,6 +12,7 @@ class Configuration:
     mqtt_host: str |None
     mqtt_port: int |None   
     tof_to_mm_scaling: int 
+    max_pwm: int | None
      
     
     def __init__(self, filename: str):
@@ -30,6 +31,7 @@ class Configuration:
         self.mqtt_host = config.get("MQTT", "host", fallback=None)
         self.mqtt_port = config.getint("MQTT", "port", fallback=None)
         self.tof_to_mm_scaling = config.getint("SENSORS", "tof_to_mm_scaling", fallback=580)  
+        self.max_pwm = config.getint("MOTOR", "max_pwm", fallback=100)  
         
         
 

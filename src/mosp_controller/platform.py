@@ -8,6 +8,7 @@ from .mqtt.mqtt_command_client import MQTTCommandClient
 from . import utils as utils
 from .serial_interface.serial_interface import SerialInterface
 
+
 class Platform():
     """ class for controlling a platform device via MQTT and serial interface.Acceps basic commands to set the platform frequency.
     Additionally, we can control the kinematic model of the platform (two wheel differential drive) by sending commands to the two motors. The platform actor will then convert these commands into motor commands and send them to the respective motor actors. This allows for coordinated control of the platform's movement based on high-level commands, while still leveraging the existing motor actors for low-level motor control.

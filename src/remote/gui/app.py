@@ -3,7 +3,7 @@ import queue
 import tkinter as tk
 from tkinter import ttk
 import typing
-
+from mosp_controller import config
 import mosp_controller.utils as utils
 from mosp_controller.mqtt.mqtt_client import BasicMQTTClient
 from mosp_controller.mqtt.mqtt_data import (
@@ -27,7 +27,7 @@ TOPIC_IMU = "sensors/odometry/imu"
 TOPIC_ROTATIONS_LEFT = "sensors/rotations/rotations_left"
 TOPIC_ROTATIONS_RIGHT = "sensors/rotations/rotations_right"
 TOPIC_ULTRASONIC = "sensors/distance/ultrasonic"
-TOPIC_OBSTACLES = "sensors/obstacles"
+TOPIC_OBSTACLES = "sensors/obstacle_detector/obstacles"
 
 TOPIC_MOTOR_LEFT = "commands/motor/motor_left"
 TOPIC_MOTOR_RIGHT = "commands/motor/motor_right"
@@ -40,7 +40,7 @@ PLATFORM_MODES = {
     "Hindernisvermeidung": AutonomousModeCommand.AVOID_OBSTACLES_MODE,
 }
 
-MAX_PWM = 100
+
 QUEUE_POLL_INTERVAL_MS = 50
 MOTOR_SEND_INTERVAL_MS = 100
 
@@ -127,6 +127,8 @@ class GuiApp(tk.Tk):
         self.protocol("WM_DELETE_WINDOW", self._on_close)
         self._poll_job = self.after(QUEUE_POLL_INTERVAL_MS, self._drain_queue)
         self._motor_job = self.after(MOTOR_SEND_INTERVAL_MS, self._motor_send_tick)
+        
+        self._max_pwm = config.CONFIG.max_pwm  # Get max_pwm from config
 
     def _build_widgets(self) -> None:
         left_frame = ttk.Frame(self, padding=10)
