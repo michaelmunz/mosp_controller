@@ -34,7 +34,7 @@ class BasicMQTTClient(ABC):
     
     def on_connect(self, client, userdata, flags, reason_code, properties):
         """ The callback for when the client receives a CONNACK response from the server."""
-        self.logger.debug(f"Connected with result code {reason_code}")
+        self.logger.info(f"Connected with result code {reason_code}")
                 
         #client.subscribe("$SYS/#")       
         
