@@ -23,7 +23,7 @@ class ObstacleDetector(BasicMQTTClient):
         distance_mm = distance_data.dist_mm
         
         if distance_mm < 200:  # if distance is less than this threshold, we consider it an obstacle
-            self.logger.info(f"Obstacle detected from ultrasonic sensor at {distance_mm} mm!")
+            self.logger.debug(f"Obstacle detected from ultrasonic sensor at {distance_mm} mm!")
             obstacle_data = ObstacleData(distance_mm=distance_mm, sources=["ultrasonic"])
             self.publish(self.get_topic(), obstacle_data)
             
