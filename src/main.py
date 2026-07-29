@@ -162,16 +162,15 @@ def main(loglevel):
     
     
     
-    controller = Controller()
-       
-    while(not controller.is_connected()):
+           
+    while(not platform.is_connected()):
         logger.debug("Waiting for MQTT connection...")
         sleep(1)
         
     logger.debug("MQTT connection established.")
     
     # always set platform frequency! Otherwise, no sensor data will be received from the platform (IMU, rotations, distance sensors)
-    controller.set_platform_frequency(120)    
+    platform.set_platform_frequency(120)    
     
     while(True):
         sleep(1)

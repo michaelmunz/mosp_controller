@@ -17,13 +17,18 @@ class Platform():
         self.command_client = MQTTCommandClient(self, client_id=client_id, topics_to_subscribe=[f"commands/{client_id}/#"])        
         self.serial_interface = serial_interface
         self.code = code
-        # self.mode = AutonomousModeCommand.MANUAL_MODE  # default mode is manual
+        
         self.logger = utils.get_logger(self)
         self.obstacle_avoidance = ObstacleAvoidance(client_id="obstacle_avoidance")
         self.obstacle_detector = ObstacleDetector(client_id="obstacle_detector")
         self.is_emergency_stop_active = False  # Flag to indicate if emergency stop is active
+        self._set_mode(AutonomousModeCommand.MANUAL_MODE)
         
         
+    def is_connected(self) -> bool:
+        """Check if the platform is connected to the broker."""
+        return self.command_client.is_connected()
+    
     def get_client_id(self) -> str:
         return self.command_client.client_id
         
@@ -114,6 +119,18 @@ class Platform():
         # Now send these commands to the respective motor actors via MQTT
         self.command_client.publish("commands/motor/motor_left", MotorCommand(timestamp=utils.get_current_timestamp(), pwm=motor_pwm_left))
         self.command_client.publish("commands/motor/motor_right", MotorCommand(timestamp=utils.get_current_timestamp(), pwm=motor_pwm_right))
+
+
+    def set_platform_frequency(self, frequency: int) -> None:
+        """Set the platform frequency by sending a command via MQTT"""
+        # create a command object (e.g., PlatformFrequencyCommand) and publish it to the appropriate MQTT topic
+        
+        command = PlatformFrequencyCommand(timestamp = utils.get_current_timestamp(), frequency=frequency)
+        self.logger.debug(f"Setting platform frequency command: {frequency} Hz")
+        
+        self.command_client.publish('commands/platform/frequency', command, retain=True)
+        
+
 
 
     # write initial command to device (if needed)
