@@ -1,0 +1,13 @@
+[Unit]
+Description=MOSP Service
+After=multi-user.target network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/home/pi/mosp/mosp_controller/run.sh
+User=pi
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
