@@ -53,7 +53,7 @@ class PlatformFrequencyCommand(ControlCommand):
         data = bytearray([])
         data.extend(code_bytes)
         data.extend(freq_bytes)
-        return data
+        return (bytes(data))
     
     
 class PlatformKinematicCommand(ControlCommand):
@@ -102,7 +102,7 @@ class MotorCommand(ControlCommand):
         data = bytearray([])
         data.extend(code_bytes)
         data.extend(pwm_bytes)
-        return data
+        return (bytes(data))
     
     
     
@@ -165,7 +165,6 @@ class IMUData(SensorData):
 class UltrasonicData(SensorData):
     tof_us: int
     dist_mm: int # distance in mm, calculated from tof_us   
-    tof_to_cm_scaling: ClassVar[int] = config.CONFIG.tof_to_cm_scaling  # scaling factor to convert time-of-flight in microseconds to distance in centimeters
     
     
     @staticmethod
@@ -173,7 +172,7 @@ class UltrasonicData(SensorData):
         code = int.from_bytes(bytes_data[0:2], "little", signed=False)       
         timestamp = int.from_bytes(bytes_data[2:6], "little", signed=False)
         tof_us = int.from_bytes(bytes_data[6:10], "little", signed=False)
-        dist_mm = tof_us * 10 // UltrasonicData.tof_to_cm_scaling  # convert to mm
+        dist_mm = tof_us * 10 // config.CONFIG.tof_to_mm_scaling  # convert to mm
         return UltrasonicData(timestamp=timestamp, tof_us=tof_us, dist_mm=dist_mm, code=code)
 
 

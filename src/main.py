@@ -47,7 +47,11 @@ def main(loglevel):
     if OS_WINDOWS:
         logger.debug("Starting the mosquitto broker (if not already running)...")
         # start (dockerized) mosquitto broker
-        client = docker.from_env()
+        try:
+            client = docker.from_env()
+        except docker.errors.DockerException as e:
+            logger.error(f"Error initializing Docker client: {e}")
+            sys.exit(1)
         # get list of running containers with eclipse-mosquitto as base image
         containers = client.containers.list(filters={'ancestor': 'eclipse-mosquitto', 'status': 'running'})
 

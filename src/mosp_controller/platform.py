@@ -1,6 +1,6 @@
 import typing
 
-from src.mosp_controller.obstacle_detector import ObstacleDetector
+from .obstacle_detector import ObstacleDetector
 
 from .obstacle_avidance import ObstacleAvoidance
 from .mqtt.mqtt_data import AutonomousModeCommand, ControlCommand, MotorCommand, PlatformFrequencyCommand, PlatformKinematicCommand, EmergencyStopCommand
