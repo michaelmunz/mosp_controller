@@ -13,7 +13,7 @@ class Platform():
     Additionally, we can control the kinematic model of the platform (two wheel differential drive) by sending commands to the two motors. The platform actor will then convert these commands into motor commands and send them to the respective motor actors. This allows for coordinated control of the platform's movement based on high-level commands, while still leveraging the existing motor actors for low-level motor control.
     """
     def __init__(self, serial_interface: SerialInterface, code: int, client_id: str):         
-        self.command_client = MQTTCommandClient(self, client_id=client_id, topics_to_subscribe=[f"commands/general/{client_id}"])        
+        self.command_client = MQTTCommandClient(self, client_id=client_id, topics_to_subscribe=[f"commands/{client_id}"])        
         self.serial_interface = serial_interface
         self.code = code
         # self.mode = AutonomousModeCommand.MANUAL_MODE  # default mode is manual
