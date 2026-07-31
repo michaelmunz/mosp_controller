@@ -7,8 +7,7 @@ from .mqtt.mqtt_data import AutonomousModeCommand, ControlCommand, MotorCommand,
 from .mqtt.mqtt_command_client import MQTTCommandClient
 from . import utils as utils
 from .serial_interface.serial_interface import SerialInterface
-
-
+from . import config
 class Platform():
     """ class for controlling a platform device via MQTT and serial interface.Accepts basic commands to set the platform frequency.
     Additionally, we can control the kinematic model of the platform (two wheel differential drive) by sending commands to the two motors. The platform actor will then convert these commands into motor commands and send them to the respective motor actors. This allows for coordinated control of the platform's movement based on high-level commands, while still leveraging the existing motor actors for low-level motor control.
@@ -21,7 +20,7 @@ class Platform():
         self.logger = utils.get_logger(self)
         self.obstacle_avoidance = ObstacleAvoidance(client_id="obstacle_avoidance")
         self.obstacle_detector = ObstacleDetector(client_id="obstacle_detector")
-        self.is_emergency_stop_active = False  # Flag to indicate if emergency stop is active
+        
         self._set_mode(AutonomousModeCommand.MANUAL_MODE)
         
         
@@ -80,12 +79,9 @@ class Platform():
             command = typing.cast(EmergencyStopCommand, command)
             
             self.logger.debug(f"Received EmergencyStopCommand: reason={command.reason}, active: {command.active}")
-            if command.active:            
-                self.command_client.publish("commands/motor/motor_left", MotorCommand(timestamp=utils.get_current_timestamp(), pwm=0))
-                self.command_client.publish("commands/motor/motor_right", MotorCommand(timestamp=utils.get_current_timestamp(), pwm=0))
-                self.is_emergency_stop_active = True
-            else:
-                self.is_emergency_stop_active = False
+            
+            self.command_client.publish("commands/motor/motor_left", command)
+            self.command_client.publish("commands/motor/motor_right", command)
             
             return True
         else:
@@ -100,21 +96,27 @@ class Platform():
     def handle_kinematic_command(self, command: PlatformKinematicCommand) -> None:
         """Convert the kinematic command into motor commands and send them to the respective motor actors."""
         
-        # Assuming a simple two-wheel differential drive model
-        WHEEL_BASE = 0.135  # distance between the two wheels in meters 
-        MAX_PWM = 255  # maximum PWM value 
         
-        if self.is_emergency_stop_active:
-            self.logger.warning("Emergency stop is active. Ignoring kinematic command.")
-            return
+        
+        # v=r/2(wr+wl) = d/2(wr+wl) => wr+wl = 2v/d. 
+        # assume mw=wl (straight line) => w = v/d. 
+        # convert to PWM: max pwm corresponds to max speed. max_u_min from config 
+        
+        max_speed = config.CONFIG.max_pwm * (config.CONFIG.wheel_diameter_mm / 1000) * 4  # in m/s
+        if abs(command.velocity) > max_speed:
+            command.velocity = max_speed if command.velocity > 0 else -max_speed
+
+        pwm = command.velocity/(config.CONFIG.wheel_diameter_mm/1000/4) * 1000  
+        
+        delta_pwm = command.angular_velocity * config.CONFIG.wheel_base_mm / 2  # Calculate the differential PWM for turning
 
         # Calculate PWM values for each motor
-        motor_pwm_left = int((command.velocity - (command.angular_velocity * WHEEL_BASE / 2)) * 100)  
-        motor_pwm_right = int((command.velocity + (command.angular_velocity * WHEEL_BASE / 2)) * 100)  
+        motor_pwm_left = int((command.velocity - (command.angular_velocity * config.CONFIG.wheel_base_mm / 2)) * 100)  
+        motor_pwm_right = int((command.velocity + (command.angular_velocity * config.CONFIG.wheel_base_mm / 2)) * 100)  
 
         # Limit PWM values to the maximum
-        motor_pwm_left = max(0, min(MAX_PWM, motor_pwm_left))
-        motor_pwm_right = max(0, min(MAX_PWM, motor_pwm_right))
+        motor_pwm_left = max(0, min(config.CONFIG.max_pwm, motor_pwm_left))
+        motor_pwm_right = max(0, min(config.CONFIG.max_pwm, motor_pwm_right))
 
         # Now send these commands to the respective motor actors via MQTT
         self.command_client.publish("commands/motor/motor_left", MotorCommand(timestamp=utils.get_current_timestamp(), pwm=motor_pwm_left))

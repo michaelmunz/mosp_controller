@@ -13,6 +13,8 @@ class Configuration:
     mqtt_port: int |None   
     tof_to_cm_scaling: int 
     max_pwm: int 
+    wheel_base_mm: int
+    wheel_diameter_mm: int
      
     
     def __init__(self, filename: str):
@@ -32,8 +34,8 @@ class Configuration:
         self.mqtt_port = config.getint("MQTT", "port", fallback=None)
         self.tof_to_cm_scaling = config.getint("SENSORS", "tof_to_cm_scaling", fallback=0)  
         self.max_pwm = config.getint("PLATFORM", "max_pwm", fallback=0)
-        
-        
+        self.wheel_base_mm = config.getint("PLATFORM", "wheel_base_mm", fallback=0)
+        self.wheel_diameter_mm = config.getint("PLATFORM", "wheel_diameter_mm", fallback=0) 
 
         
     @staticmethod
