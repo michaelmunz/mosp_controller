@@ -60,7 +60,7 @@ class Joystick(tk.Canvas):
             self._cx + dx + self._knob_radius, self._cy + dy + self._knob_radius,
         )
 
-        nx = dx / self._max_offset
+        nx = -dx / self._max_offset
         ny = -dy / self._max_offset
         self._report(nx, ny)
 

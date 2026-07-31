@@ -54,7 +54,7 @@ class SliderPad(ttk.Frame):
         self._report()
 
     def _on_steer_change(self, value: str) -> None:
-        self._x = float(value)
+        self._x = -float(value)
         self._report()
 
     def _on_steer_release(self, _event: "tk.Event[ttk.Scale]") -> None:
