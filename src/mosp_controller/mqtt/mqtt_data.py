@@ -116,9 +116,8 @@ class MotorCommand(ControlCommand):
         
         
         if pwm < 0:
-            pwm |= 0x80 # Set the highest bit to indicate clockwise rotation
-        else: 
             pwm = -pwm  # Take absolute value for PWM magnitude
+            pwm |= 0x80 # Set the highest bit to indicate clockwise rotation
             
         pwm_bytes = pwm.to_bytes(1, "little", signed=False)
         data = bytearray([])
