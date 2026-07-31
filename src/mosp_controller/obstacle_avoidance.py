@@ -36,9 +36,9 @@ class ObstacleAvoidance(BasicMQTTClient):
         if distance_mm < 200:  # if distance is less than this threshold, we consider it an obstacle to avoid
             self.logger.info(f"Obstacle detected at {distance_mm} mm from sensors {obstacle_data.sources}! Stopping the platform.")
             # Here you would send a command to stop the platform, e.g., publish a ControlCommand with zero speed.
-            obstacle_data = EmergencyStopCommand(timestamp=utils.get_current_timestamp(), reason="obstacle")
-            self.publish(self.get_topic(), obstacle_data)
-            
-            
+            emergency_stop_command = EmergencyStopCommand(timestamp=utils.get_current_timestamp(), reason="obstacle")
+            self.publish(self.get_topic(), emergency_stop_command)
+
+
     def get_topic(self) -> str:
-        return "commands/platform"
+        return "commands/platform/emergency_stop"
