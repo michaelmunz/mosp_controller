@@ -4,7 +4,6 @@ import os
 from time import sleep
 from typing import List
 
-from mosp_controller.controller import Controller
 from mosp_controller.sensors.imu import IMU
 from mosp_controller.sensors.ultrasonic import Ultrasonic
 from mosp_controller.serial_interface.serial_interface import SerialInterface
