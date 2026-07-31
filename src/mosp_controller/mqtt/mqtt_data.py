@@ -115,7 +115,7 @@ class MotorCommand(ControlCommand):
         pwm = command.pwm
         
         
-        if pwm > 0:
+        if pwm < 0:
             pwm |= 0x80 # Set the highest bit to indicate clockwise rotation
         else: 
             pwm = -pwm  # Take absolute value for PWM magnitude
