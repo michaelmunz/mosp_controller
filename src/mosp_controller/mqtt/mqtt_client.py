@@ -34,7 +34,11 @@ class BasicMQTTClient(ABC):
     
     def on_connect(self, client, userdata, flags, reason_code, properties):
         """ The callback for when the client receives a CONNACK response from the server."""
-        self.logger.info(f"Connected with result code {reason_code}")
+        if reason_code.is_failure:
+            self.logger.error(f"Failed to connect to MQTT broker. Reason code: {reason_code}")
+            return
+        else:
+            self.logger.info(f"Connected with result code {reason_code}")
                 
         #client.subscribe("$SYS/#")       
         
