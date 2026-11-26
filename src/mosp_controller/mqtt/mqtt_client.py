@@ -2,7 +2,7 @@ from abc import ABC, abstractmethod
 from time import sleep
 import typing
 import paho.mqtt.client as mqtt
-from .mqtt_data import MQTTData
+from .mqtt_data import MessageDecodeError, MQTTData
 import mosp_controller.utils as utils
 import mosp_controller.config as config
 
@@ -53,7 +53,13 @@ class BasicMQTTClient(ABC):
     
     def on_message(self, client: typing.Any, userdata: typing.Any, msg: mqtt.MQTTMessage) -> None:
         self.logger.debug(f"Received: {msg.topic} {msg.payload}")
-        data: MQTTData = MQTTData.from_json(msg.payload.decode('utf-8'))
+        # A single invalid message must not stop the client: paho re-raises exceptions
+        # from callbacks, which would end the network thread of this client.
+        try:
+            data = MQTTData.from_json(msg.payload)
+        except MessageDecodeError as e:
+            self.logger.warning(f"Dropping invalid message on topic {msg.topic}: {e}")
+            return
         self.on_mqtt_data(data, msg.topic)
 
     @abstractmethod

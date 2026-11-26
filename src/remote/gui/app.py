@@ -88,7 +88,7 @@ class GuiControllerClient(BasicMQTTClient):
     
         
     def on_mqtt_data(self, data: MQTTData, topic: str) -> None:
-        self.logger.debug(f"Received: {data.classname} from topic {topic}")
+        self.logger.debug(f"Received: {data.message_type} from topic {topic}")
         self._queue.put_nowait((topic, data))
         
 

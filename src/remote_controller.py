@@ -26,7 +26,7 @@ class MQTTControlClient(BasicMQTTClient):
             self.logger.debug("Received message is not a SensorData. Ignoring.")
             return 
         data = typing.cast(mqqtd.SensorData, data)
-        self.logger.debug(f"Received sensor data: {data.classname} with timestamp {data.timestamp} from topic {topic}")
+        self.logger.debug(f"Received sensor data: {data.message_type} with timestamp {data.timestamp} from topic {topic}")
         
 
 def main(loglevel):

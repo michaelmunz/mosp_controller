@@ -1,45 +1,100 @@
-import logging
-from typing import ClassVar, Union
 import json
-from pydantic import BaseModel
+from typing import Any, ClassVar, Dict, Type, TypeVar, Union
+
+from pydantic import BaseModel, ConfigDict, SerializerFunctionWrapHandler, ValidationError, model_serializer
 from .. import config as config
 
 
+class MessageDecodeError(ValueError):
+    """Raised if a payload cannot be turned into a message (invalid JSON, unknown type, wrong fields)."""
+
+
+# Registry of all message classes: message type (as sent in the "type" field) -> class.
+# Filled automatically when a subclass of MQTTData is defined, see MQTTData.__pydantic_init_subclass__.
+_MESSAGE_TYPES: Dict[str, Type["MQTTData"]] = {}
+
+T = TypeVar("T", bound="MQTTData")
+
+
 class MQTTData(BaseModel):
-    classname: Union[str, None] = None 
-    
-    def __init__(self, **data):                            
-        data['classname'] = classname = self.__class__.__name__
-        super().__init__(**data)
-    
-    def to_json(self) -> str:                
-        return self.model_dump_json()
-    
+    """Base class of all messages sent via MQTT.
+
+    Every subclass is registered automatically under its message type, which is the
+    class name by default. The message type is sent as field "type" in the JSON payload,
+    so the receiver knows which class to create:
+
+        {"type": "MotorCommand", "timestamp": 1700000000000, "pwm": 50}
+
+    To keep the protocol stable when a class is renamed, the message type can be set explicitly:
+
+        class MotorCommand(ControlCommand):
+            message_type = "MotorCommand"
+    """
+
+    # name of the message on the wire, defaults to the class name
+    message_type: ClassVar[str] = "MQTTData"
+
+    # the "type" field of an incoming payload is evaluated by from_json and ignored by the validation
+    model_config = ConfigDict(extra="ignore")
+
     @classmethod
-    def from_json(cls, json_str: str) -> 'MQTTData':
-        
-        logger = logging.getLogger(__name__)
+    def __pydantic_init_subclass__(cls, **kwargs: Any) -> None:
+        """Called by pydantic for every new subclass: registers it in the message registry."""
+        super().__pydantic_init_subclass__(**kwargs)
+
+        cls.message_type = cls.__dict__.get("message_type", cls.__name__)
+
+        existing = _MESSAGE_TYPES.get(cls.message_type)
+        # the same class may be defined again, e.g. if its module is reloaded
+        if existing is not None and (existing.__module__, existing.__qualname__) != (cls.__module__, cls.__qualname__):
+            raise TypeError(
+                f"Message type '{cls.message_type}' of {cls.__module__}.{cls.__qualname__} "
+                f"is already defined by {existing.__module__}.{existing.__qualname__}"
+            )
+        _MESSAGE_TYPES[cls.message_type] = cls
+
+    @model_serializer(mode="wrap")
+    def _serialize_with_type(self, handler: SerializerFunctionWrapHandler) -> Dict[str, Any]:
+        """Adds the message type as first field "type" to the serialized data."""
+        return {"type": self.message_type, **handler(self)}
+
+    def to_json(self) -> str:
+        return self.model_dump_json()
+
+    @classmethod
+    def from_json(cls: Type[T], json_str: Union[str, bytes]) -> T:
+        """Create a message from a JSON payload.
+
+        The class is selected by the "type" field. If called on a subclass, e.g.
+        ControlCommand.from_json(...), the message must be of that class or a subclass of it.
+
+        Raises:
+            MessageDecodeError: if the payload is not a valid message of the expected class.
+        """
         try:
-            json_dict = json.loads(json_str)
-        except json.JSONDecodeError as e:            
-            errorstr = f"Failed to decode JSON string: {json_str}. Error: {e}"
-            logger.error(errorstr)
-            raise ValueError(errorstr)
-        classname = json_dict.get('classname', None)
-        if classname is None:
-            errorstr = f"JSON string does not contain 'classname' field: {json_str}"
-            logger.error(errorstr)  
-            raise ValueError(errorstr)
-        
-        glob = globals()
-        class_to_create = glob[classname]
+            json_dict: Any = json.loads(json_str)
+        except (json.JSONDecodeError, UnicodeDecodeError) as e:
+            raise MessageDecodeError(f"Payload is not valid JSON: {e}") from e
+
+        if not isinstance(json_dict, dict) or "type" not in json_dict:
+            raise MessageDecodeError("Payload has no 'type' field")
+
+        message_type: object = json_dict["type"]  # type: ignore[reportUnknownVariableType]
+        message_class = _MESSAGE_TYPES.get(message_type) if isinstance(message_type, str) else None
+        if message_class is None:
+            raise MessageDecodeError(f"Unknown message type '{message_type}'")
+        if not issubclass(message_class, cls):
+            raise MessageDecodeError(f"Message type '{message_type}' is not a {cls.__name__}")
+
         try:
-            data = class_to_create.model_validate_json(json_str)
-        except Exception as e:
-            errorstr = f"Failed to validate JSON string for class {classname}: {json_str}. Error: {e}"
-            logger.error(errorstr)
-            raise ValueError(errorstr)
-        return data
+            return message_class.model_validate_json(json_str)  # type: ignore[return-value]
+        except ValidationError as e:
+            raise MessageDecodeError(f"Invalid '{message_type}' message: {e}") from e
+
+    @staticmethod
+    def registered_types() -> Dict[str, Type["MQTTData"]]:
+        """Return a copy of the registry: message type -> message class."""
+        return dict(_MESSAGE_TYPES)
 
 class SensorData(MQTTData):       
     timestamp: int
