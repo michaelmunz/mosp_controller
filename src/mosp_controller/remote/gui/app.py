@@ -158,7 +158,9 @@ class GuiApp(tk.Tk):
         robot_frame.grid(row=0, column=0, columnspan=2, sticky="ew")
         ttk.Label(robot_frame, text="MOSP:").pack(side="left", padx=(0, 5))
         self._robot_var = tk.StringVar(value=NO_ROBOT_SELECTED)
-        self._robot_combo = ttk.Combobox(robot_frame, textvariable=self._robot_var, values=[], state="readonly", width=20)
+        self._robot_combo = ttk.Combobox(
+            robot_frame, textvariable=self._robot_var, values=[], state="readonly", width=20
+        )
         self._robot_combo.pack(side="left")
         self._robot_combo.bind("<<ComboboxSelected>>", self._on_robot_selected)
         self._robot_info_var = tk.StringVar(value="Suche MOSPs am Broker ...")

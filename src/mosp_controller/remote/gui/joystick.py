@@ -10,8 +10,7 @@ class Joystick(tk.Canvas):
     since it grows downward). Knob springs back to the center on release.
     """
 
-    def __init__(self, master, size: int = 220, knob_ratio: float = 0.28,
-                 deadzone: float = 0.08, **kwargs):
+    def __init__(self, master, size: int = 220, knob_ratio: float = 0.28, deadzone: float = 0.08, **kwargs):
         super().__init__(master, width=size, height=size, highlightthickness=0, **kwargs)
 
         self._size = size
@@ -25,14 +24,20 @@ class Joystick(tk.Canvas):
         self._callback: typing.Optional[typing.Callable[[float, float], None]] = None
 
         self._boundary = self.create_oval(
-            self._cx - self._radius, self._cy - self._radius,
-            self._cx + self._radius, self._cy + self._radius,
-            outline="#888888", width=2,
+            self._cx - self._radius,
+            self._cy - self._radius,
+            self._cx + self._radius,
+            self._cy + self._radius,
+            outline="#888888",
+            width=2,
         )
         self._knob = self.create_oval(
-            self._cx - self._knob_radius, self._cy - self._knob_radius,
-            self._cx + self._knob_radius, self._cy + self._knob_radius,
-            fill="#3366cc", outline="",
+            self._cx - self._knob_radius,
+            self._cy - self._knob_radius,
+            self._cx + self._knob_radius,
+            self._cy + self._knob_radius,
+            fill="#3366cc",
+            outline="",
         )
 
         self.bind("<Button-1>", self._on_press)
@@ -56,8 +61,10 @@ class Joystick(tk.Canvas):
 
         self.coords(
             self._knob,
-            self._cx + dx - self._knob_radius, self._cy + dy - self._knob_radius,
-            self._cx + dx + self._knob_radius, self._cy + dy + self._knob_radius,
+            self._cx + dx - self._knob_radius,
+            self._cy + dy - self._knob_radius,
+            self._cx + dx + self._knob_radius,
+            self._cy + dy + self._knob_radius,
         )
 
         nx = -dx / self._max_offset
@@ -67,8 +74,10 @@ class Joystick(tk.Canvas):
     def _on_release(self, _event):
         self.coords(
             self._knob,
-            self._cx - self._knob_radius, self._cy - self._knob_radius,
-            self._cx + self._knob_radius, self._cy + self._knob_radius,
+            self._cx - self._knob_radius,
+            self._cy - self._knob_radius,
+            self._cx + self._knob_radius,
+            self._cy + self._knob_radius,
         )
         self._report(0.0, 0.0)
 

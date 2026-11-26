@@ -59,7 +59,7 @@ def test_all_robot_configurations_matches_configuration_topic():
     [
         ("mosp/mosp01/state/configuration", "mosp01"),
         ("mosp/lab-3/sensor/imu", "lab-3"),
-        ("mosp/mosp01", None),          # no kind
+        ("mosp/mosp01", None),  # no kind
         ("other/mosp01/sensor/imu", None),
         ("mosp/+/state/configuration", None),
         ("", None),

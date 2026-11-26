@@ -10,8 +10,8 @@ CONFIG = None
 
 # default configuration files, located in the subdirectory cfg of this package
 CONFIG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cfg")
-PLATFORM_CONFIG_FILE = os.path.join(CONFIG_DIR, "config.ini")         # controller on the Raspberry Pi
-REMOTE_CONFIG_FILE = os.path.join(CONFIG_DIR, "config_remote.ini")    # GUI / CLI on the PC
+PLATFORM_CONFIG_FILE = os.path.join(CONFIG_DIR, "config.ini")  # controller on the Raspberry Pi
+REMOTE_CONFIG_FILE = os.path.join(CONFIG_DIR, "config_remote.ini")  # GUI / CLI on the PC
 # local settings of the Raspberry Pi (e.g. robot_id), written by setup_local.sh and ignored by git.
 # Values in this file override the ones in config.ini.
 LOCAL_CONFIG_FILE = os.path.join(CONFIG_DIR, "config_local.ini")
@@ -35,25 +35,24 @@ class Configuration:
 
     The loaded configuration is available as global config.CONFIG.
     """
-    
+
     robot_id: str
-    serial_port: str |None
-    baud_rate: int |None
-    mqtt_host: str |None
-    mqtt_port: int |None   
-    tof_to_cm_scaling: int 
-    max_pwm: int 
+    serial_port: str | None
+    baud_rate: int | None
+    mqtt_host: str | None
+    mqtt_port: int | None
+    tof_to_cm_scaling: int
+    max_pwm: int
     wheel_base_mm: int
     wheel_diameter_mm: int
-     
-    
+
     def __init__(self, filename: str, local_filename: Optional[str] = None):
         """Read the configuration from filename and, if it exists, from local_filename.
 
         Values in local_filename override the ones in filename.
         """
         self.config_filename = filename
-        
+
         _check_file_exists(filename)
 
         files: List[str] = [filename]
@@ -62,16 +61,16 @@ class Configuration:
 
         config = configparser.ConfigParser()
         config.read(files)
-        
+
         self.robot_id = self._read_robot_id(config, files)
         self.serial_port = config.get("SERIAL", "port", fallback=None)
         self.baud_rate = config.getint("SERIAL", "baud_rate", fallback=None)
         self.mqtt_host = config.get("MQTT", "host", fallback=None)
         self.mqtt_port = config.getint("MQTT", "port", fallback=None)
-        self.tof_to_cm_scaling = config.getint("SENSORS", "tof_to_cm_scaling", fallback=0)  
+        self.tof_to_cm_scaling = config.getint("SENSORS", "tof_to_cm_scaling", fallback=0)
         self.max_pwm = config.getint("PLATFORM", "max_pwm", fallback=0)
         self.wheel_base_mm = config.getint("PLATFORM", "wheel_base_mm", fallback=0)
-        self.wheel_diameter_mm = config.getint("PLATFORM", "wheel_diameter_mm", fallback=0) 
+        self.wheel_diameter_mm = config.getint("PLATFORM", "wheel_diameter_mm", fallback=0)
 
         global CONFIG
         CONFIG = self
@@ -92,7 +91,7 @@ class Configuration:
 
     @staticmethod
     def load_from_file(filename: str, local_filename: Optional[str] = None) -> "Configuration":
-        global CONFIG    
+        global CONFIG
         CONFIG = Configuration(filename, local_filename)
         return CONFIG
 

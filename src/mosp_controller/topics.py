@@ -75,7 +75,7 @@ class Topics:
         self.MOTOR_RIGHT = self.cmd("motor", "right")
         self.PLATFORM_FREQUENCY = self.cmd("platform", "frequency")
         self.PLATFORM_MODE = self.cmd("platform", "mode")
-        self.PLATFORM_DRIVE = self.cmd("platform", "drive")              # kinematic command (v, omega)
+        self.PLATFORM_DRIVE = self.cmd("platform", "drive")  # kinematic command (v, omega)
         self.EMERGENCY_STOP = self.cmd("platform", "emergency_stop")
         self.ALL_PLATFORM_COMMANDS = self.cmd("platform", "#")
 

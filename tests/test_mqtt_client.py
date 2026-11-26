@@ -1,4 +1,5 @@
 """Tests of the MQTT clients without broker: the paho client is replaced by a fake."""
+
 import logging
 import queue
 import threading
@@ -123,7 +124,8 @@ def test_gui_select_robot_subscribes_its_topics():
     assert set(fake.subscribed) == set(GuiControllerClient.robot_topics(topics))
     assert [topic for topic, _ in fake.published] == [topics.MOTOR_LEFT, topics.MOTOR_RIGHT]
     assert MQTTData.from_json(fake.published[1][1]) == MotorCommand(
-        timestamp=MQTTData.from_json(fake.published[1][1]).timestamp, pwm=-10  # type: ignore[attr-defined]
+        timestamp=MQTTData.from_json(fake.published[1][1]).timestamp,
+        pwm=-10,  # type: ignore[attr-defined]
     )
 
 

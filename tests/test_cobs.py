@@ -2,21 +2,22 @@ import unittest
 from mosp_controller.serial_interface.cobs import cobs_encode, cobs_decode, calculate_checksum, verify_checksum
 from mosp_controller.mqtt.mqtt_data import PlatformFrequencyCommand
 
+
 class TestCobs(unittest.TestCase):
     def test_cobs_encode_decode(self):
-        original_data = b'\x01\x02\x00\x03\x04'
+        original_data = b"\x01\x02\x00\x03\x04"
         encoded = cobs_encode(original_data)
         decoded = cobs_decode(encoded[:-1])  # remove end-of-frame marker before decoding
         self.assertEqual(decoded, original_data, "Decoded data does not match original!")
-    
+
     def test_checksum(self):
-        data = b'\x01\x02\x03\x04'
+        data = b"\x01\x02\x03\x04"
         cs = calculate_checksum(data)
         data_with_checksum = data + bytes([cs])  # append checksum as last byte
-        
+
         encoded = cobs_encode(data_with_checksum)
         decoded = cobs_decode(encoded[:-1])  # remove end-of-frame marker before decoding
-        
+
         self.assertTrue(verify_checksum(decoded), "Checksum verification failed!")
 
 
@@ -26,7 +27,7 @@ class TestKnownFrame(unittest.TestCase):
     Layout of the decoded frame: [code 0x0063 (2 bytes, little endian)] [frequency 40 = 0x0028 (2 bytes)] [checksum 0x8B]
     """
 
-    ENCODED_FRAME = b"\x02\x63\x02\x28\x02\x8B\x00"  # COBS-encoded, incl. end-of-frame marker 0x00
+    ENCODED_FRAME = b"\x02\x63\x02\x28\x02\x8b\x00"  # COBS-encoded, incl. end-of-frame marker 0x00
     PAYLOAD = b"\x63\x00\x28\x00"
     CHECKSUM = 0x8B
 

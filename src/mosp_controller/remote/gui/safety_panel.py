@@ -75,7 +75,11 @@ class ObstaclePanel(ttk.Frame):
         ttk.Label(header, text="Hindernisse (letzte").pack(side="left")
         self._window_var = tk.DoubleVar(value=window_seconds)
         ttk.Spinbox(
-            header, from_=0.5, to=30.0, increment=0.5, width=4,
+            header,
+            from_=0.5,
+            to=30.0,
+            increment=0.5,
+            width=4,
             textvariable=self._window_var,
         ).pack(side="left")
         ttk.Label(header, text="s)").pack(side="left")

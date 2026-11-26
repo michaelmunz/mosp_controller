@@ -38,7 +38,7 @@ class MQTTControlClient(BasicMQTTClient):
             return sorted(self.robots)
 
     def on_mqtt_data(self, data: mqqtd.MQTTData, topic: str) -> None:
-        """ The callback for when a message is received from the broker"""
+        """The callback for when a message is received from the broker"""
         if isinstance(data, mqqtd.MOSPConfiguration):
             if robot_id_from_topic(topic) == data.robot_id:
                 with self._robots_lock:
@@ -48,7 +48,9 @@ class MQTTControlClient(BasicMQTTClient):
         if not isinstance(data, mqqtd.SensorData):
             self.logger.debug("Received message is not a SensorData. Ignoring.")
             return
-        self.logger.debug(f"Received sensor data: {data.message_type} with timestamp {data.timestamp} from topic {topic}")
+        self.logger.debug(
+            f"Received sensor data: {data.message_type} with timestamp {data.timestamp} from topic {topic}"
+        )
 
 
 def select_robot(robots: typing.List[str]) -> typing.Optional[str]:
@@ -74,7 +76,7 @@ def main(loglevel, config_filename: str = config.REMOTE_CONFIG_FILE, robot_id: t
     logger.debug("Starting remote controller...")
     mqtt_client = MQTTControlClient(remote_config)
 
-    while(not mqtt_client.is_connected()):
+    while not mqtt_client.is_connected():
         logger.info("Waiting for MQTT connection...")
         sleep(1)
     logger.info("MQTT connection established.")
@@ -94,37 +96,37 @@ def main(loglevel, config_filename: str = config.REMOTE_CONFIG_FILE, robot_id: t
     topics = Topics(robot_id)
     logger.info(f"Controlling MOSP '{robot_id}' (topics: {topics.prefix}/...)")
     for topic in [
-        #topics.IMU,
+        # topics.IMU,
         topics.WHEEL_RPM_LEFT,
         topics.WHEEL_RPM_RIGHT,
-        #topics.IR_DISTANCE,
-        #topics.ULTRASONIC,
+        # topics.IR_DISTANCE,
+        # topics.ULTRASONIC,
     ]:
         mqtt_client.subscribe(topic)
 
     do_loop = True
-    while(do_loop):
+    while do_loop:
         # read commands from keyboard input until 'x' is entered, and publish them to the MQTT broker
         in_str = input("Enter a command (or 'x' to exit): ").lower()
-        if in_str =="":
+        if in_str == "":
             continue
 
         cmds = in_str.split()
 
-        if cmds[0] == '?':
+        if cmds[0] == "?":
             print("Available commands:")
             print("  l <pwm> - Set left motor PWM value")
             print("  r <pwm> - Set right motor PWM value")
             print("  x - Exit the remote controller")
-        elif cmds[0] == 'x':
+        elif cmds[0] == "x":
             logger.info("Exit command received. Stopping remote controller...")
             do_loop = False
-        elif cmds[0] == 'l':
+        elif cmds[0] == "l":
             pwm = int(cmds[1])
             logger.info(f"Publishing command left motor {pwm}")
             cmd = mqqtd.MotorCommand(timestamp=utils.get_current_timestamp(), pwm=pwm)
             mqtt_client.publish(topics.MOTOR_LEFT, cmd)
-        elif cmds[0] == 'r':
+        elif cmds[0] == "r":
             pwm = int(cmds[1])
             logger.info(f"Publishing command right motor {pwm}")
             cmd = mqqtd.MotorCommand(timestamp=utils.get_current_timestamp(), pwm=pwm)
@@ -137,10 +139,19 @@ def main(loglevel, config_filename: str = config.REMOTE_CONFIG_FILE, robot_id: t
 def cli():
     """Entry point of the command `mosp-remote-cli` (see [project.scripts] in pyproject.toml)."""
     parser = argparse.ArgumentParser(description="MOSP remote command line (send motor commands, show sensor data)")
-    parser.add_argument('--loglevel', type=str, default='DEBUG', help='Logging level (e.g., DEBUG, INFO, WARNING, ERROR)')
-    parser.add_argument('--config', type=str, default=config.REMOTE_CONFIG_FILE, help='Path to the MQTT config INI file')
-    parser.add_argument('--id', dest='robot_id', type=str, default=None,
-                        help='Id of the MOSP to control. Default: select from the MOSPs found on the broker')
+    parser.add_argument(
+        "--loglevel", type=str, default="DEBUG", help="Logging level (e.g., DEBUG, INFO, WARNING, ERROR)"
+    )
+    parser.add_argument(
+        "--config", type=str, default=config.REMOTE_CONFIG_FILE, help="Path to the MQTT config INI file"
+    )
+    parser.add_argument(
+        "--id",
+        dest="robot_id",
+        type=str,
+        default=None,
+        help="Id of the MOSP to control. Default: select from the MOSPs found on the broker",
+    )
 
     args = parser.parse_args()
     loglevel = getattr(logging, args.loglevel.upper())

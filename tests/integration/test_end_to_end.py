@@ -50,7 +50,16 @@ class Controller:
         self.lines: typing.List[str] = []
         self._lock = threading.Lock()
         self.process = subprocess.Popen(
-            [sys.executable, "-m", "mosp_controller.main", "--config", str(config_file), "--loglevel", "DEBUG", "--no-docker"],
+            [
+                sys.executable,
+                "-m",
+                "mosp_controller.main",
+                "--config",
+                str(config_file),
+                "--loglevel",
+                "DEBUG",
+                "--no-docker",
+            ],
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
@@ -126,7 +135,9 @@ def controller(tmp_path_factory: pytest.TempPathFactory, robot_id: str) -> typin
     finally:
         process.stop()
         # remove the retained configuration of the test MOSP from the broker
-        cleanup = mqtt.Client(client_id=f"cleanup-{uuid.uuid4().hex[:8]}", callback_api_version=mqtt.CallbackAPIVersion.VERSION2)
+        cleanup = mqtt.Client(
+            client_id=f"cleanup-{uuid.uuid4().hex[:8]}", callback_api_version=mqtt.CallbackAPIVersion.VERSION2
+        )
         cleanup.connect(host, port)
         cleanup.loop_start()
         for topic in (Topics(robot_id).CONFIGURATION, Topics(robot_id).PLATFORM_FREQUENCY):
@@ -144,7 +155,9 @@ def gui_client(remote_config_file: pathlib.Path) -> typing.Iterator[typing.Tuple
     client.disconnect()
 
 
-def wait_for_message(data_queue: "queue.Queue", condition: typing.Callable[[str, MQTTData], bool]) -> typing.Optional[MQTTData]:
+def wait_for_message(
+    data_queue: "queue.Queue", condition: typing.Callable[[str, MQTTData], bool]
+) -> typing.Optional[MQTTData]:
     deadline = time.monotonic() + TIMEOUT_S
     while time.monotonic() < deadline:
         try:
@@ -207,9 +220,21 @@ def test_invalid_message_does_not_stop_controller(controller: Controller, gui_cl
 
 def test_cli_with_id(controller: Controller, remote_config_file: pathlib.Path, robot_id: str):
     result = subprocess.run(
-        [sys.executable, "-m", "mosp_controller.remote.cli_main", "--config", str(remote_config_file), "--id", robot_id,
-         "--loglevel", "INFO"],
-        input="l 21\nx\n", capture_output=True, text=True, timeout=30,
+        [
+            sys.executable,
+            "-m",
+            "mosp_controller.remote.cli_main",
+            "--config",
+            str(remote_config_file),
+            "--id",
+            robot_id,
+            "--loglevel",
+            "INFO",
+        ],
+        input="l 21\nx\n",
+        capture_output=True,
+        text=True,
+        timeout=30,
     )
 
     assert result.returncode == 0, result.stdout + result.stderr
@@ -219,16 +244,42 @@ def test_cli_with_id(controller: Controller, remote_config_file: pathlib.Path, r
 def test_cli_selection_list(controller: Controller, remote_config_file: pathlib.Path, robot_id: str):
     # the MOSP of this test run is not necessarily the only one on the broker: select it by its number
     probe = subprocess.run(
-        [sys.executable, "-m", "mosp_controller.remote.cli_main", "--config", str(remote_config_file), "--loglevel", "INFO"],
-        input="x\n", capture_output=True, text=True, timeout=30,
+        [
+            sys.executable,
+            "-m",
+            "mosp_controller.remote.cli_main",
+            "--config",
+            str(remote_config_file),
+            "--loglevel",
+            "INFO",
+        ],
+        input="x\n",
+        capture_output=True,
+        text=True,
+        timeout=30,
     )
-    numbers = [line.split(":")[0].strip() for line in probe.stdout.splitlines() if line.strip().endswith(f": {robot_id}")]
+    numbers = [
+        line.split(":")[0].strip() for line in probe.stdout.splitlines() if line.strip().endswith(f": {robot_id}")
+    ]
     assert numbers, f"MOSP {robot_id} not in selection list:\n{probe.stdout}"
 
     result = subprocess.run(
-        [sys.executable, "-m", "mosp_controller.remote.cli_main", "--config", str(remote_config_file), "--loglevel", "INFO"],
-        input=f"{numbers[0]}\nl 22\nx\n", capture_output=True, text=True, timeout=30,
+        [
+            sys.executable,
+            "-m",
+            "mosp_controller.remote.cli_main",
+            "--config",
+            str(remote_config_file),
+            "--loglevel",
+            "INFO",
+        ],
+        input=f"{numbers[0]}\nl 22\nx\n",
+        capture_output=True,
+        text=True,
+        timeout=30,
     )
 
     assert result.returncode == 0, result.stdout + result.stderr
-    assert controller.wait_for_log("Received MotorCommand: 22"), f"selected {numbers[0]}:\n{result.stdout}\n{result.stderr}"
+    assert controller.wait_for_log("Received MotorCommand: 22"), (
+        f"selected {numbers[0]}:\n{result.stdout}\n{result.stderr}"
+    )

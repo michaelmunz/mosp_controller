@@ -1,12 +1,11 @@
-
 @staticmethod
 def cobs_decode(data: bytes) -> bytes:
     output = bytearray()
     idx = 0
     eof = len(data)
     # ignore the last byte if it's the end-of-frame marker
-    if(data and data[-1] == 0):
-        eof -= 1  
+    if data and data[-1] == 0:
+        eof -= 1
     while idx < eof:
         code = data[idx]
         idx += 1
@@ -35,11 +34,10 @@ def cobs_encode(data: bytes) -> bytes:
         output.extend(data[block_start:idx])
         if idx < len(data) and data[idx] == 0:
             idx += 1
-    
-    # append end-of-frame marker        
-    output.extend(b'\x00')  
-    return bytes(output)
 
+    # append end-of-frame marker
+    output.extend(b"\x00")
+    return bytes(output)
 
 
 @staticmethod
@@ -50,6 +48,7 @@ def calculate_checksum(data: bytes) -> int:
         checksum += byte
     checksum = checksum % 256
     return checksum
+
 
 @staticmethod
 def verify_checksum(package: bytes) -> bool:

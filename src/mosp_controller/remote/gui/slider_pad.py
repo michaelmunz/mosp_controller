@@ -23,8 +23,12 @@ class SliderPad(ttk.Frame):
         speed_frame.pack(side="left", padx=(0, 10))
         ttk.Label(speed_frame, text="Geschwindigkeit").pack()
         self._speed_scale = ttk.Scale(
-            speed_frame, from_=1.0, to=-1.0, orient="vertical",
-            length=length, command=self._on_speed_change,
+            speed_frame,
+            from_=1.0,
+            to=-1.0,
+            orient="vertical",
+            length=length,
+            command=self._on_speed_change,
         )
         self._speed_scale.set(0.0)
         self._speed_scale.pack()
@@ -33,8 +37,12 @@ class SliderPad(ttk.Frame):
         steer_frame = ttk.Frame(self)
         steer_frame.pack(side="left", anchor="s")
         self._steer_scale = ttk.Scale(
-            steer_frame, from_=-1.0, to=1.0, orient="horizontal",
-            length=length, command=self._on_steer_change,
+            steer_frame,
+            from_=-1.0,
+            to=1.0,
+            orient="horizontal",
+            length=length,
+            command=self._on_steer_change,
         )
         self._steer_scale.set(0.0)
         self._steer_scale.pack()

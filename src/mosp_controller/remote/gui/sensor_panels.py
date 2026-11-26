@@ -4,7 +4,6 @@ from tkinter import ttk
 from mosp_controller.mqtt.mqtt_data import RotationData, UltrasonicData
 
 
-
 class RotationDisplay(ttk.Frame):
     """Shows the rpm magnitude for one wheel (RotationData carries no direction)."""
 

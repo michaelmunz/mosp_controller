@@ -33,41 +33,38 @@ class BasicMQTTClient(ABC):
             # The robot id makes the ids unique if several MOSPs share one broker.
             mqtt_client_id = f"{config.CONFIG.robot_id}-{client_id}"
 
-        self.client = mqtt.Client(client_id=mqtt_client_id, callback_api_version=mqtt.CallbackAPIVersion.VERSION2) #type: ignore
-        self.client.on_connect = self.on_connect        
+        self.client = mqtt.Client(client_id=mqtt_client_id, callback_api_version=mqtt.CallbackAPIVersion.VERSION2)  # type: ignore
+        self.client.on_connect = self.on_connect
         self.client.on_message = self.on_message
-        
+
         # own copy: subscribe()/unsubscribe() change the list
         self.topics_to_subscribe: typing.List[str] = list(topics_to_subscribe or [])
         self._topics_lock = threading.Lock()
-        
+
         self.logger = utils.get_logger(self, client_id)
 
         # below keep_alive might be considered a bit too long.
         keepalive = 60
-        
+
         self.logger.info(f"Connecting to MQTT broker at {host}:{port} with client ID '{mqtt_client_id}'...")
         self.client.connect(host, port, keepalive)
         self.client.loop_start()
-        
+
     def get_client_id(self):
         return self.client_id
 
-
-       
-    
     def on_connect(self, client, userdata, flags, reason_code, properties):
-        """ The callback for when the client receives a CONNACK response from the server."""
+        """The callback for when the client receives a CONNACK response from the server."""
         if reason_code.is_failure:
             self.logger.error(f"Failed to connect to MQTT broker. Reason code: {reason_code}")
             return
         else:
             self.logger.info(f"Connected with result code {reason_code}")
-                
-        #client.subscribe("$SYS/#")       
-        
+
+        # client.subscribe("$SYS/#")
+
         # Subscribing in on_connect() means that if we lose the connection and
-        # reconnect then subscriptions will be renewed.         
+        # reconnect then subscriptions will be renewed.
         with self._topics_lock:
             topics = list(self.topics_to_subscribe)
         for topic in topics:
@@ -90,11 +87,10 @@ class BasicMQTTClient(ABC):
             self.topics_to_subscribe.remove(topic)
         if self.is_connected():
             self.client.unsubscribe(topic)
-        
+
     def is_connected(self):
         return self.client.is_connected()
 
-    
     def on_message(self, client: typing.Any, userdata: typing.Any, msg: mqtt.MQTTMessage) -> None:
         self.logger.debug(f"Received: {msg.topic} {msg.payload}")
         # A single invalid message must not stop the client: paho re-raises exceptions
@@ -110,13 +106,11 @@ class BasicMQTTClient(ABC):
     def on_mqtt_data(self, data: MQTTData, topic: str) -> None:
         """Handle incoming MQTT data. This method will be called by on_message after decoding the payload."""
         pass
-           
-                 
+
     def publish(self, topic: str, data: MQTTData, retain: bool = False) -> None:
-        payload = data.to_json()        
+        payload = data.to_json()
         self.logger.debug(f"Publishing data to topic {topic}: {payload}")
         self.client.publish(topic, payload, retain=retain)
-
 
     def disconnect(self) -> None:
         """Disconnect from the broker.
@@ -127,7 +121,3 @@ class BasicMQTTClient(ABC):
         """
         self.client.disconnect()
         self.client.loop_stop()
-
-
-
-
