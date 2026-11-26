@@ -46,14 +46,33 @@ sudo apt install git python3-venv
 mkdir -p ~/mosp && cd ~/mosp
 git clone <repository-url> mosp_controller
 cd mosp_controller
-./create_env.sh                                   # creates .venv, installs requirements-pi.txt and the package
+./setup_local.sh                                  # asks for the id of this MOSP (e.g. mosp01),
+                                                  # creates .venv, installs requirements-pi.txt and the package
 
 # optional: start automatically at boot
 sudo cp mosp.service /etc/systemd/system/
 sudo systemctl enable --now mosp
 ```
 
-Update later with `git pull && ./create_env.sh`.
+Update later with `git pull && ./setup_local.sh` (the stored id is offered as default).
+
+The id of the MOSP is stored in `src/mosp_controller/cfg/config_local.ini` (ignored by git), which
+overrides `config.ini`. Every MOSP needs its own id, so that several platforms can share one MQTT broker.
+
+## MQTT topics
+
+All topics follow the schema `mosp/<robot_id>/<kind>/<component>[/<detail>]`, defined in
+`src/mosp_controller/topics.py`:
+
+| Kind | Meaning | Examples |
+|---|---|---|
+| `sensor` | measurement from the hardware | `mosp/mosp01/sensor/imu`, `mosp/mosp01/sensor/wheel_rpm/left` |
+| `cmd` | request to a component | `mosp/mosp01/cmd/motor/left`, `mosp/mosp01/cmd/platform/emergency_stop` |
+| `state` | current state (retained) | `mosp/mosp01/state/configuration` |
+| `event` | derived information | `mosp/mosp01/event/obstacle` |
+
+Messages are JSON objects with the message type as first field, e.g.
+`{"type": "MotorCommand", "timestamp": 1700000000000, "pwm": 50}`.
 
 ## Run
 
@@ -67,11 +86,17 @@ uv run pytest                                  # tests
 ```
 
 All commands accept `--config <file>`. The default configuration files are
-`src/mosp_controller/config.ini` (controller) and `src/mosp_controller/config_remote.ini` (GUI / CLI).
+`src/mosp_controller/cfg/config.ini` (controller) and `src/mosp_controller/cfg/config_remote.ini` (GUI / CLI).
 
 Before using the GUI or CLI for the first time, create your local remote configuration:
-copy `src/mosp_controller/config_remote_example.ini` to `config_remote.ini` in the same directory
-and set the IP address of the Raspberry Pi as MQTT `host`. `config_remote.ini` is ignored by git.
+copy `src/mosp_controller/cfg/config_remote_example.ini` to `config_remote.ini` in the same directory
+and set the IP address of the MQTT broker, i.e. of the Raspberry Pi (`host`).
+`config_remote.ini` is ignored by git.
+
+The remote configuration contains only the MQTT connection. Every MOSP publishes its own
+configuration (id, max PWM, sensors, ...) retained on `mosp/<robot_id>/state/configuration`.
+The GUI always shows the MOSPs found on the broker in a selection list; commands are only sent
+after a MOSP was selected. The CLI lists them as well, or takes the id directly: `mosp-remote-cli --id mosp01`.
 
 On the Raspberry Pi the controller is started by the systemd service `mosp.service` via `run.sh`,
 or manually with `.venv/bin/mosp-controller`.

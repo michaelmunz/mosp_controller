@@ -13,9 +13,16 @@ from ..serial_interface.serial_interface import SerialInterface
 
 
 class Sensor(ABC):
-    def __init__(self, serial_interface: SerialInterface, client_id: str, code: int, topics_to_subscribe: typing.List[str] = []):
+    def __init__(self, serial_interface: SerialInterface, client_id: str, code: int, topic: str, topics_to_subscribe: typing.List[str] = []):
+        """
+        Args:
+            client_id: name of the sensor, e.g. "imu"
+            code: code of the sensor in the serial protocol
+            topic: MQTT topic the sensor data is published to, see Topics
+        """
         self.serial_interface = serial_interface        
         self.code = code
+        self.topic = topic
         self.mqtt_publisher = SensorPublisher(self, client_id, topics_to_subscribe)
         self.serial_interface.register_client(self, code)
         
@@ -29,10 +36,9 @@ class Sensor(ABC):
         return self.mqtt_publisher.client_id
 
 
-    @abstractmethod
     def get_topic(self) -> str:
         """Return the MQTT topic for this sensor."""
-        pass
+        return self.topic
 
 
 class SensorPublisher(BasicMQTTClient):

@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from time import sleep
+import threading
 import typing
 import paho.mqtt.client as mqtt
 from .mqtt_data import MessageDecodeError, MQTTData
@@ -8,22 +8,46 @@ import mosp_controller.config as config
 
 
 class BasicMQTTClient(ABC):
-    def __init__(self, client_id: str, topics_to_subscribe: typing.List[str] = []):        
+    def __init__(
+        self,
+        client_id: str,
+        topics_to_subscribe: typing.Optional[typing.List[str]] = None,
+        host: typing.Optional[str] = None,
+        port: typing.Optional[int] = None,
+        mqtt_client_id: typing.Optional[str] = None,
+    ):
+        """
+        Args:
+            client_id: name of the client, e.g. "motor_left"
+            topics_to_subscribe: topics subscribed on every (re)connect, see also subscribe()
+            host, port: MQTT broker. Default: [MQTT] host and port of the platform configuration.
+            mqtt_client_id: client id on the broker. Default: "<robot_id>-<client_id>".
+        """
         self.client_id = client_id
-        self.client = mqtt.Client(client_id=client_id, callback_api_version=mqtt.CallbackAPIVersion.VERSION2) #type: ignore
+        if host is None:
+            host = config.CONFIG.mqtt_host
+        if port is None:
+            port = config.CONFIG.mqtt_port
+        if mqtt_client_id is None:
+            # client ids must be unique on the broker: two clients with the same id disconnect each other.
+            # The robot id makes the ids unique if several MOSPs share one broker.
+            mqtt_client_id = f"{config.CONFIG.robot_id}-{client_id}"
+
+        self.client = mqtt.Client(client_id=mqtt_client_id, callback_api_version=mqtt.CallbackAPIVersion.VERSION2) #type: ignore
         self.client.on_connect = self.on_connect        
         self.client.on_message = self.on_message
         
-        self.topics_to_subscribe = topics_to_subscribe
+        # own copy: subscribe()/unsubscribe() change the list
+        self.topics_to_subscribe: typing.List[str] = list(topics_to_subscribe or [])
+        self._topics_lock = threading.Lock()
         
         self.logger = utils.get_logger(self, client_id)
 
         # below keep_alive might be considered a bit too long.
         keepalive = 60
         
-        
-        self.logger.info(f"Connecting to MQTT broker at {config.CONFIG.mqtt_host}:{config.CONFIG.mqtt_port} with client ID '{client_id}'...")
-        self.client.connect(config.CONFIG.mqtt_host, config.CONFIG.mqtt_port, keepalive)
+        self.logger.info(f"Connecting to MQTT broker at {host}:{port} with client ID '{mqtt_client_id}'...")
+        self.client.connect(host, port, keepalive)
         self.client.loop_start()
         
     def get_client_id(self):
@@ -44,8 +68,28 @@ class BasicMQTTClient(ABC):
         
         # Subscribing in on_connect() means that if we lose the connection and
         # reconnect then subscriptions will be renewed.         
-        for topic in self.topics_to_subscribe:
+        with self._topics_lock:
+            topics = list(self.topics_to_subscribe)
+        for topic in topics:
             self.client.subscribe(topic)
+
+    def subscribe(self, topic: str) -> None:
+        """Subscribe to a topic now and on every reconnect."""
+        with self._topics_lock:
+            if topic in self.topics_to_subscribe:
+                return
+            self.topics_to_subscribe.append(topic)
+        if self.is_connected():
+            self.client.subscribe(topic)
+
+    def unsubscribe(self, topic: str) -> None:
+        """Stop receiving messages of a topic subscribed before."""
+        with self._topics_lock:
+            if topic not in self.topics_to_subscribe:
+                return
+            self.topics_to_subscribe.remove(topic)
+        if self.is_connected():
+            self.client.unsubscribe(topic)
         
     def is_connected(self):
         return self.client.is_connected()

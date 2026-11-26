@@ -5,8 +5,8 @@ from .. import utils as utils
 from ..serial_interface.serial_interface import SerialInterface
 
 class MotorActor(Actor):
-    def __init__(self, serial_interface: SerialInterface, code: int, client_id: str):
-        super().__init__(serial_interface, client_id, topics_to_subscribe=[f"commands/motor/{client_id}"])        
+    def __init__(self, serial_interface: SerialInterface, code: int, client_id: str, command_topic: str):
+        super().__init__(serial_interface, client_id, topics_to_subscribe=[command_topic])        
         self.code = code
         self.logger = utils.get_logger(self)
         self.is_emergency_stop_active = False  # Flag to indicate if emergency stop is active

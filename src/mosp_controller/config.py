@@ -1,18 +1,42 @@
 import configparser
 import os
+from typing import List, Optional
+
+from .topics import validate_robot_id
 
 
 global CONFIG
 CONFIG = None
 
-# default configuration files, located next to this module
-CONFIG_DIR = os.path.dirname(os.path.abspath(__file__))
+# default configuration files, located in the subdirectory cfg of this package
+CONFIG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cfg")
 PLATFORM_CONFIG_FILE = os.path.join(CONFIG_DIR, "config.ini")         # controller on the Raspberry Pi
 REMOTE_CONFIG_FILE = os.path.join(CONFIG_DIR, "config_remote.ini")    # GUI / CLI on the PC
+# local settings of the Raspberry Pi (e.g. robot_id), written by setup_local.sh and ignored by git.
+# Values in this file override the ones in config.ini.
+LOCAL_CONFIG_FILE = os.path.join(CONFIG_DIR, "config_local.ini")
+
+
+class ConfigurationError(ValueError):
+    """Raised if a required configuration entry is missing or invalid."""
+
+
+def _check_file_exists(filename: str) -> None:
+    # configparser silently ignores missing files, which leads to confusing errors later on
+    if not os.path.isfile(filename):
+        hint = ""
+        if os.path.abspath(filename) == REMOTE_CONFIG_FILE:
+            hint = " Copy config_remote_example.ini to config_remote.ini and set the IP address of the Raspberry Pi."
+        raise FileNotFoundError(f"Configuration file not found: {filename}.{hint}")
 
 
 class Configuration:
+    """Configuration of the controller on the Raspberry Pi (config.ini + config_local.ini).
+
+    The loaded configuration is available as global config.CONFIG.
+    """
     
+    robot_id: str
     serial_port: str |None
     baud_rate: int |None
     mqtt_host: str |None
@@ -23,24 +47,23 @@ class Configuration:
     wheel_diameter_mm: int
      
     
-    def __init__(self, filename: str):
+    def __init__(self, filename: str, local_filename: Optional[str] = None):
+        """Read the configuration from filename and, if it exists, from local_filename.
+
+        Values in local_filename override the ones in filename.
+        """
         self.config_filename = filename
         
-        global CONFIG
-        CONFIG = self
-        
-        # configparser silently ignores missing files, which leads to confusing errors later on
-        if not os.path.isfile(filename):
-            hint = ""
-            if os.path.abspath(filename) == REMOTE_CONFIG_FILE:
-                hint = " Copy config_remote_example.ini to config_remote.ini and set the IP address of the Raspberry Pi."
-            raise FileNotFoundError(f"Configuration file not found: {filename}.{hint}")
+        _check_file_exists(filename)
 
-        # read configuration from file (e.g., JSON, YAML, etc.)
+        files: List[str] = [filename]
+        if local_filename is not None and os.path.isfile(local_filename):
+            files.append(local_filename)
+
         config = configparser.ConfigParser()
-        config.read(filename)
+        config.read(files)
         
-        
+        self.robot_id = self._read_robot_id(config, files)
         self.serial_port = config.get("SERIAL", "port", fallback=None)
         self.baud_rate = config.getint("SERIAL", "baud_rate", fallback=None)
         self.mqtt_host = config.get("MQTT", "host", fallback=None)
@@ -50,11 +73,50 @@ class Configuration:
         self.wheel_base_mm = config.getint("PLATFORM", "wheel_base_mm", fallback=0)
         self.wheel_diameter_mm = config.getint("PLATFORM", "wheel_diameter_mm", fallback=0) 
 
-        
+        global CONFIG
+        CONFIG = self
+
     @staticmethod
-    def load_from_file(filename: str):
+    def _read_robot_id(config: configparser.ConfigParser, files: List[str]) -> str:
+        """Read the required entry robot_id from section [MOSP]."""
+        robot_id = config.get("MOSP", "robot_id", fallback="").strip()
+        if not robot_id:
+            raise ConfigurationError(
+                f"Missing entry 'robot_id' in section [MOSP] of {', '.join(files)}. "
+                "On the Raspberry Pi run ./setup_local.sh, on the PC set it in config_remote.ini."
+            )
+        try:
+            return validate_robot_id(robot_id)
+        except ValueError as e:
+            raise ConfigurationError(f"{e} (in {', '.join(files)})") from e
+
+    @staticmethod
+    def load_from_file(filename: str, local_filename: Optional[str] = None) -> "Configuration":
         global CONFIG    
-        CONFIG = Configuration(filename)
+        CONFIG = Configuration(filename, local_filename)
         return CONFIG
 
-    
+
+class RemoteConfiguration:
+    """Configuration of the remote GUI / CLI on the PC (config_remote.ini).
+
+    Contains only the connection to the MQTT broker. Everything about the MOSP itself
+    (robot id, max_pwm, ...) is published by the platform on mosp/<robot_id>/state/configuration.
+    """
+
+    mqtt_host: str
+    mqtt_port: int
+
+    def __init__(self, filename: str):
+        self.config_filename = filename
+        _check_file_exists(filename)
+
+        config = configparser.ConfigParser()
+        config.read(filename)
+
+        self.mqtt_host = config.get("MQTT", "host", fallback="").strip()
+        self.mqtt_port = config.getint("MQTT", "port", fallback=1883)
+        if not self.mqtt_host or "<" in self.mqtt_host:
+            raise ConfigurationError(
+                f"Missing entry 'host' in section [MQTT] of {filename}: set it to the IP address of the Raspberry Pi."
+            )

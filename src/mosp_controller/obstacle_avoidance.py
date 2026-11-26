@@ -3,11 +3,13 @@ from . import utils as utils
 from .mqtt.mqtt_client import BasicMQTTClient
 
 from mosp_controller.mqtt.mqtt_data import EmergencyStopCommand, MQTTData, ObstacleData
+from .topics import Topics
 
 
 class ObstacleAvoidance(BasicMQTTClient):
-    def __init__(self, client_id: str):
-        super().__init__(client_id, topics_to_subscribe = ["sensors/obstacle_detector/obstacles"])
+    def __init__(self, client_id: str, topics: Topics):
+        self.topics = topics
+        super().__init__(client_id, topics_to_subscribe = [topics.OBSTACLE])
         self.logger = utils.get_logger(self, client_id)
         self.enabled = False  # Obstacle avoidance is disabled by default
         
@@ -41,4 +43,4 @@ class ObstacleAvoidance(BasicMQTTClient):
 
 
     def get_topic(self) -> str:
-        return "commands/platform/emergency_stop"
+        return self.topics.EMERGENCY_STOP

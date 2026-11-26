@@ -4,4 +4,6 @@ mosquitto/log/mosquitto.log
 mosquitto/data/mosquitto.db
 
 # local remote configuration (contains the IP address of the own MOSP), see config_remote_example.ini
-src/mosp_controller/config_remote.ini
+src/mosp_controller/cfg/config_remote.ini
+# local settings of the Raspberry Pi (robot_id), written by setup_local.sh
+src/mosp_controller/cfg/config_local.ini

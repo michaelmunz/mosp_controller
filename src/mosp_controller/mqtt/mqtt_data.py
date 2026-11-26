@@ -106,8 +106,14 @@ class ControlCommand(MQTTData):
     
     
 class MOSPConfiguration(MQTTData):
-    """ Respresents the current configuration of the MOST platform: sensors, actors and their topics, etc."""
+    """ Represents the current configuration of a MOSP: its id, limits, sensors, actors and their topics.
+
+    Published retained by the platform on mosp/<robot_id>/state/configuration, so the GUI and other
+    clients can find all MOSPs on the broker and learn their properties.
+    """
     
+    robot_id: str  # id of the MOSP, also part of all its topics
+    max_pwm: int   # maximum PWM value of the motors
     sensors: list[dict]  # List of sensors with their configuration
     actors: list[dict]   # List of actors with their configuration
     platform: dict 

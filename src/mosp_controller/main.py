@@ -18,6 +18,7 @@ from mosp_controller import config as config
 from mosp_controller.actors.base_actor import Actor
 from mosp_controller.mqtt.mqtt_data import MOSPConfiguration
 from mosp_controller.sensors.base_sensor import Sensor
+from mosp_controller.topics import Topics
 
 OS_WINDOWS = False
 USE_DOCKERIZED = False
@@ -32,11 +33,12 @@ if os.name == 'nt':
 def main(loglevel, config_filename: str = config.PLATFORM_CONFIG_FILE):
     logging.basicConfig(level=loglevel)
 
-    config.Configuration.load_from_file(config_filename)
-    
+    # config_local.ini (written by setup_local.sh) contains the robot_id of this MOSP
+    config.Configuration.load_from_file(config_filename, local_filename=config.LOCAL_CONFIG_FILE)
+    topics = Topics(config.CONFIG.robot_id)
     
     logger = logging.getLogger(__name__)
-    logger.debug("Starting main controller...")
+    logger.info(f"Starting main controller of MOSP '{topics.robot_id}' (topics: {topics.prefix}/...)")
     
     path_cwd = os.getcwd()    
     path_cwd = os.path.abspath(path_cwd)
@@ -89,35 +91,37 @@ def main(loglevel, config_filename: str = config.PLATFORM_CONFIG_FILE):
     sensors : List[Sensor] = []
     actors: List[Actor] = []
     
-    imu = IMU(serial, sensor_id="imu", code = 0x00B4)
+    imu = IMU(serial, sensor_id="imu", code=0x00B4, topic=topics.IMU)
     sensors.append(imu)
-    rotations_left = Rotations(serial, sensor_id="rotations_left", code=0x635)
+    rotations_left = Rotations(serial, sensor_id="rotations_left", code=0x635, topic=topics.WHEEL_RPM_LEFT)
     sensors.append(rotations_left)
 
-    rotations_right = Rotations(serial, sensor_id="rotations_right", code=0x630)
+    rotations_right = Rotations(serial, sensor_id="rotations_right", code=0x630, topic=topics.WHEEL_RPM_RIGHT)
     sensors.append(rotations_right)
     
     
-    # ir_distance = IRDistance(serial, sensor_id="ir_distance", code=0x00B5)
+    # ir_distance = IRDistance(serial, sensor_id="ir_distance", code=0x00B5, topic=topics.IR_DISTANCE)
     #sensors.append(ir_distance)
-    us_distance = Ultrasonic(serial, sensor_id="ultrasonic", code=0x601)    
+    us_distance = Ultrasonic(serial, sensor_id="ultrasonic", code=0x601, topic=topics.ULTRASONIC)    
     sensors.append(us_distance)
     
-    platform = Platform(serial, client_id="platform", code=0x063)
+    platform = Platform(serial, client_id="platform", code=0x063, topics=topics)
     
     
     logger.debug("Creating actors...")   
     
     
-    motor_left = MotorActor(serial, client_id="motor_left", code=0x200)
+    motor_left = MotorActor(serial, client_id="motor_left", code=0x200, command_topic=topics.MOTOR_LEFT)
     actors.append(motor_left)
-    motor_right = MotorActor(serial, client_id="motor_right", code=0x201)
+    motor_right = MotorActor(serial, client_id="motor_right", code=0x201, command_topic=topics.MOTOR_RIGHT)
     actors.append(motor_right)
     
     
     
     
     mosp_configuration: MOSPConfiguration = MOSPConfiguration(
+        robot_id=topics.robot_id,
+        max_pwm=config.CONFIG.max_pwm,
         sensors=[],
         actors=[],
         platform={}
@@ -148,23 +152,19 @@ def main(loglevel, config_filename: str = config.PLATFORM_CONFIG_FILE):
     }  
     
     
-    # publish the configuration to the MQTT topic "configuration"
-    
-    mqtt_publisher = platform.command_client  # Use the platform's MQTT client to publish the configuration
-    logger.debug("Publishing MOSP configuration to MQTT topic 'configuration'...")
-    mqtt_publisher.publish("configuration", mosp_configuration)
-    
     serial.start_reading()
-    
-    
-    
-    
            
     while(not platform.is_connected()):
         logger.debug("Waiting for MQTT connection...")
         sleep(1)
         
     logger.debug("MQTT connection established.")
+
+    # Publish the configuration only after the connection is established, otherwise it may be lost.
+    # It is retained, so clients that connect later (e.g. the GUI) receive it as well.
+    mqtt_publisher = platform.command_client  # Use the platform's MQTT client to publish the configuration
+    logger.debug(f"Publishing MOSP configuration to MQTT topic '{topics.CONFIGURATION}'...")
+    mqtt_publisher.publish(topics.CONFIGURATION, mosp_configuration, retain=True)
     
     # always set platform frequency! Otherwise, no sensor data will be received from the platform (IMU, rotations, distance sensors)
     platform.set_platform_frequency(120)    

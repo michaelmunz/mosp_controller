@@ -8,18 +8,20 @@ from .mqtt.mqtt_command_client import MQTTCommandClient
 from . import utils as utils
 from .serial_interface.serial_interface import SerialInterface
 from . import config
+from .topics import Topics
 class Platform():
     """ class for controlling a platform device via MQTT and serial interface.Accepts basic commands to set the platform frequency.
     Additionally, we can control the kinematic model of the platform (two wheel differential drive) by sending commands to the two motors. The platform actor will then convert these commands into motor commands and send them to the respective motor actors. This allows for coordinated control of the platform's movement based on high-level commands, while still leveraging the existing motor actors for low-level motor control.
     """
-    def __init__(self, serial_interface: SerialInterface, code: int, client_id: str):         
-        self.command_client = MQTTCommandClient(self, client_id=client_id, topics_to_subscribe=[f"commands/{client_id}/#"])        
+    def __init__(self, serial_interface: SerialInterface, code: int, client_id: str, topics: Topics):         
+        self.topics = topics
+        self.command_client = MQTTCommandClient(self, client_id=client_id, topics_to_subscribe=[topics.ALL_PLATFORM_COMMANDS])        
         self.serial_interface = serial_interface
         self.code = code
         
         self.logger = utils.get_logger(self)
-        self.obstacle_avoidance = ObstacleAvoidance(client_id="obstacle_avoidance")
-        self.obstacle_detector = ObstacleDetector(client_id="obstacle_detector")
+        self.obstacle_avoidance = ObstacleAvoidance(client_id="obstacle_avoidance", topics=topics)
+        self.obstacle_detector = ObstacleDetector(client_id="obstacle_detector", topics=topics)
         
         self._set_mode(AutonomousModeCommand.MANUAL_MODE)
         
@@ -80,8 +82,8 @@ class Platform():
             
             self.logger.debug(f"Received EmergencyStopCommand: reason={command.reason}, active: {command.active}")
             
-            self.command_client.publish("commands/motor/motor_left", command)
-            self.command_client.publish("commands/motor/motor_right", command)
+            self.command_client.publish(self.topics.MOTOR_LEFT, command)
+            self.command_client.publish(self.topics.MOTOR_RIGHT, command)
             
             return True
         else:
@@ -100,7 +102,7 @@ class Platform():
         
         # v=r/2(wr+wl) = d/2(wr+wl) => wr+wl = 2v/d. 
         # assume mw=wl (straight line) => w = v/d. 
-        # convert to PWM: max pwm corresponds to max speed. max_u_min from config 
+        # convert to PWM: max pwm corresponds to max speed.
         
         max_speed = config.CONFIG.max_pwm * (config.CONFIG.wheel_diameter_mm / 1000) * 4  # in m/s
         if abs(command.velocity) > max_speed:
@@ -119,8 +121,8 @@ class Platform():
         motor_pwm_right = max(0, min(config.CONFIG.max_pwm, motor_pwm_right))
 
         # Now send these commands to the respective motor actors via MQTT
-        self.command_client.publish("commands/motor/motor_left", MotorCommand(timestamp=utils.get_current_timestamp(), pwm=motor_pwm_left))
-        self.command_client.publish("commands/motor/motor_right", MotorCommand(timestamp=utils.get_current_timestamp(), pwm=motor_pwm_right))
+        self.command_client.publish(self.topics.MOTOR_LEFT, MotorCommand(timestamp=utils.get_current_timestamp(), pwm=motor_pwm_left))
+        self.command_client.publish(self.topics.MOTOR_RIGHT, MotorCommand(timestamp=utils.get_current_timestamp(), pwm=motor_pwm_right))
 
 
     def set_platform_frequency(self, frequency: int) -> None:
@@ -130,7 +132,7 @@ class Platform():
         command = PlatformFrequencyCommand(timestamp = utils.get_current_timestamp(), frequency=frequency)
         self.logger.debug(f"Setting platform frequency command: {frequency} Hz")
         
-        self.command_client.publish('commands/platform/frequency', command, retain=True)
+        self.command_client.publish(self.topics.PLATFORM_FREQUENCY, command, retain=True)
         
 
 

@@ -59,7 +59,7 @@ class EmergencyStopPanel(ttk.Frame):
 
 
 class ObstaclePanel(ttk.Frame):
-    """Zeigt ObstacleData (distance_mm, sources) an, die auf sensors/obstacles empfangen wurden.
+    """Zeigt ObstacleData (distance_mm, sources) an, die auf dem Topic event/obstacle empfangen wurden.
 
     ObstacleData trägt selbst keinen Zeitstempel, daher wird die Empfangszeit lokal
     vermerkt. Einträge werden gefiltert auf ein einstellbares Zeitfenster (Default 3s),

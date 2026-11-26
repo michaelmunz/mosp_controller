@@ -10,9 +10,9 @@ def main(loglevel, config_filename):
     logger = logging.getLogger(__name__)
     logger.debug("Starting GUI controller...")
 
-    config.Configuration.load_from_file(config_filename)
+    remote_config = config.RemoteConfiguration(config_filename)
 
-    app = GuiApp()
+    app = GuiApp(remote_config)
     app.mainloop()
 
 

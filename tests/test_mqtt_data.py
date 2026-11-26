@@ -28,7 +28,7 @@ from mosp_controller.mqtt.mqtt_data import (
 EXAMPLES: typing.List[MQTTData] = [
     SensorData(timestamp=123456789, code=42),
     ControlCommand(timestamp=123456789),
-    MOSPConfiguration(sensors=[{"sensor_id": "imu"}], actors=[], platform={"client_id": "platform"}),
+    MOSPConfiguration(robot_id="mosp01", max_pwm=127, sensors=[{"sensor_id": "imu"}], actors=[], platform={"client_id": "platform"}),
     PlatformFrequencyCommand(timestamp=1, frequency=120),
     PlatformKinematicCommand(timestamp=1, velocity=0.2, angular_velocity=-0.5),
     AutonomousModeCommand(timestamp=1, mode=AutonomousModeCommand.AVOID_OBSTACLES_MODE),

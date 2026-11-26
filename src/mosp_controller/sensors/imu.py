@@ -3,8 +3,8 @@ from mosp_controller.sensors.base_sensor import Sensor
 from mosp_controller.mqtt.mqtt_data import IMUData
 
 class IMU(Sensor):
-    def __init__(self, serial_interface, sensor_id: str, code: int):
-        super().__init__(serial_interface, sensor_id, code)                
+    def __init__(self, serial_interface, sensor_id: str, code: int, topic: str):
+        super().__init__(serial_interface, sensor_id, code, topic)                
         self.code = code
         self.start_tick = None             
         self.logger = utils.get_logger(self)
@@ -26,10 +26,3 @@ class IMU(Sensor):
         # use the original timestamp for transmitting the sensor data            
         self.mqtt_publisher.publish(self.get_topic(), imu_data)
         return True
-    
-    
-    def get_topic(self) -> str:
-        return f"sensors/odometry/{self.get_client_id()}"
-            
-
-            

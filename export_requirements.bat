@@ -1,6 +1,6 @@
 @echo off
 REM Exports the runtime dependencies from uv.lock to requirements-pi.txt.
-REM The Raspberry Pi (Zero W, armv6) installs them with pip, see create_env.sh.
+REM The Raspberry Pi (Zero W, armv6) installs them with pip, see setup_local.sh.
 REM Run this after every dependency change (uv add / uv remove / uv lock --upgrade)
 REM and commit requirements-pi.txt together with pyproject.toml and uv.lock.
 

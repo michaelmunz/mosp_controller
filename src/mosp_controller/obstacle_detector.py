@@ -3,11 +3,13 @@ from . import utils as utils
 from .mqtt.mqtt_client import BasicMQTTClient
 
 from mosp_controller.mqtt.mqtt_data import MQTTData, ObstacleData, UltrasonicData
+from .topics import Topics
 
 
 class ObstacleDetector(BasicMQTTClient):
-    def __init__(self, client_id: str):
-        super().__init__(client_id, topics_to_subscribe = ["sensors/distance/ultrasonic"])
+    def __init__(self, client_id: str, topics: Topics):
+        self.topics = topics
+        super().__init__(client_id, topics_to_subscribe = [topics.ULTRASONIC])
         self.logger = utils.get_logger(self, client_id)
         
         
@@ -30,4 +32,4 @@ class ObstacleDetector(BasicMQTTClient):
             
             
     def get_topic(self) -> str:
-        return "sensors/obstacle_detector/obstacles"
+        return self.topics.OBSTACLE

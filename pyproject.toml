@@ -28,6 +28,11 @@ mosp-remote-cli = "mosp_controller.remote.cli_main:cli"
 requires = ["uv_build>=0.13,<0.14"]
 build-backend = "uv_build"
 
+[tool.uv.build-backend]
+# local configuration files (IP address, robot id) must never end up in a built package
+source-exclude = ["**/cfg/config_remote.ini", "**/cfg/config_local.ini"]
+wheel-exclude = ["**/cfg/config_remote.ini", "**/cfg/config_local.ini"]
+
 [tool.uv]
 # `uv sync` on the PC installs everything (runtime + gui + dev).
 default-groups = ["gui", "dev"]

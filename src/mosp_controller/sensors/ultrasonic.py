@@ -3,8 +3,8 @@ from .base_sensor import Sensor
 from ..mqtt.mqtt_data import UltrasonicData
 
 class Ultrasonic(Sensor):
-    def __init__(self, serial_interface, sensor_id: str, code: int):
-        super().__init__(serial_interface, sensor_id, code)                
+    def __init__(self, serial_interface, sensor_id: str, code: int, topic: str):
+        super().__init__(serial_interface, sensor_id, code, topic)                
         self.code = code        
         self.start_tick = None             
         self.logger = utils.get_logger(self)
@@ -25,9 +25,3 @@ class Ultrasonic(Sensor):
         # use the original timestamp for transmitting the sensor data            
         self.mqtt_publisher.publish(self.get_topic(), us_data)
         return True
-    
-    
-    def get_topic(self) -> str:
-        return f"sensors/distance/{self.get_client_id()}"
-
-            
