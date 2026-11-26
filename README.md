@@ -124,6 +124,7 @@ To add a dependency use `uv add <package>` (or `uv add --group gui <package>` fo
 ```bash
 uv run pytest                   # all tests; integration tests are skipped without broker
 uv run ruff check               # lint
+uv run ruff format              # format the code (checked by CI)
 ```
 
 The integration tests in `tests/integration` start the controller as separate process and test it
@@ -140,7 +141,7 @@ $env:MOSP_TEST_BROKER="localhost:1883"; uv run pytest  # PowerShell
 
 On every push and pull request, GitHub Actions (`.github/workflows/ci.yml`) runs:
 
-- **lint**: ruff, `uv.lock` matches `pyproject.toml`, `requirements-pi.txt` is up to date
+- **lint**: ruff check and ruff format, `uv.lock` matches `pyproject.toml`, `requirements-pi.txt` is up to date
 - **test**: unit and integration tests on Linux with Python 3.11 and 3.13 (Raspberry Pi OS Bookworm and Trixie)
   against a Mosquitto broker
 - **test-windows**: unit tests on Windows

@@ -1,6 +1,6 @@
 # Continuous integration: runs on every push to master/main and on every pull request.
 #
-#   lint         ruff, lock file and requirements-pi.txt up to date
+#   lint         ruff check + format, lock file and requirements-pi.txt up to date
 #   test         unit and integration tests on Linux against a real Mosquitto broker,
 #                with the Python versions of Raspberry Pi OS (Bookworm: 3.11, Trixie: 3.13)
 #   test-windows unit tests on Windows (the GUI is mostly used on Windows PCs)
@@ -30,6 +30,9 @@ jobs:
 
       - name: Lint with ruff
         run: uv run --locked ruff check --output-format=github
+
+      - name: Check formatting (run "uv run ruff format" otherwise)
+        run: uv run --locked ruff format --check
 
       - name: Check that uv.lock matches pyproject.toml
         run: uv lock --check
