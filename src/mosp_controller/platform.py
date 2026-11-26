@@ -49,7 +49,7 @@ class Platform():
             self.logger.warning(f"Invalid mode: {mode}. Mode not changed.")
     
     def on_command(self, command: ControlCommand) -> bool: 
-        if isinstance(command, PlatformFrequencyCommand) == True:
+        if isinstance(command, PlatformFrequencyCommand):
             command = typing.cast(PlatformFrequencyCommand, command)
             self.logger.debug(f"Received PlatformFrequencyCommand: {command.frequency} Hz")
             
@@ -60,7 +60,7 @@ class Platform():
             self.send_to_serial(byte_data)            
                     
             return True
-        elif isinstance(command, PlatformKinematicCommand) == True:
+        elif isinstance(command, PlatformKinematicCommand):
             command = typing.cast(PlatformKinematicCommand, command)
             self.logger.debug(f"Received PlatformKinematicCommand: velocity={command.velocity}, angular_velocity={command.angular_velocity}")
             
@@ -69,7 +69,7 @@ class Platform():
             return True
         
         
-        elif isinstance(command, AutonomousModeCommand) == True:
+        elif isinstance(command, AutonomousModeCommand):
             command = typing.cast(AutonomousModeCommand, command)
             self.logger.debug(f"Received AutonomousModeCommand: mode={command.mode}")
             
@@ -77,7 +77,7 @@ class Platform():
                     
             return True
         
-        elif isinstance(command, EmergencyStopCommand) == True:
+        elif isinstance(command, EmergencyStopCommand):
             command = typing.cast(EmergencyStopCommand, command)
             
             self.logger.debug(f"Received EmergencyStopCommand: reason={command.reason}, active: {command.active}")
@@ -97,9 +97,11 @@ class Platform():
         
     def handle_kinematic_command(self, command: PlatformKinematicCommand) -> None:
         """Convert the kinematic command into motor commands and send them to the respective motor actors."""
-        
-        
-        
+
+        # TODO: this conversion is not correct yet: units are mixed (m/s and mm), max_speed has no
+        #  physical meaning and negative PWM values (driving backwards) are clipped to 0.
+        #  To be replaced by a tested function inverse_kinematics(v, omega, wheel_radius, wheel_base).
+
         # v=r/2(wr+wl) = d/2(wr+wl) => wr+wl = 2v/d. 
         # assume mw=wl (straight line) => w = v/d. 
         # convert to PWM: max pwm corresponds to max speed.
@@ -108,9 +110,7 @@ class Platform():
         if abs(command.velocity) > max_speed:
             command.velocity = max_speed if command.velocity > 0 else -max_speed
 
-        pwm = command.velocity/(config.CONFIG.wheel_diameter_mm/1000/4) * 1000  
         
-        delta_pwm = command.angular_velocity * config.CONFIG.wheel_base_mm / 2  # Calculate the differential PWM for turning
 
         # Calculate PWM values for each motor
         motor_pwm_left = int((command.velocity - (command.angular_velocity * config.CONFIG.wheel_base_mm / 2)) * 100)  

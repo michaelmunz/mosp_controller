@@ -118,9 +118,15 @@ class BasicMQTTClient(ABC):
         self.client.publish(topic, payload, retain=retain)
 
 
-    def disconnect(self) -> None:        
-        self.client.loop_stop()
+    def disconnect(self) -> None:
+        """Disconnect from the broker.
+
+        disconnect() must come before loop_stop(): the network thread then sends the messages
+        published before (e.g. a final motor stop) and the DISCONNECT. In the opposite order
+        these messages may be lost.
+        """
         self.client.disconnect()
+        self.client.loop_stop()
 
 
 

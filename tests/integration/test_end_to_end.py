@@ -1,0 +1,234 @@
+"""End-to-end tests: controller, GUI client and CLI communicate via a real MQTT broker.
+
+The controller runs as separate process without serial interface. The tests need a running
+MQTT broker and are skipped otherwise:
+
+    MOSP_TEST_BROKER=localhost:1883 uv run pytest -m integration
+
+A broker can be started with docker:
+
+    docker run --rm -p 1883:1883 eclipse-mosquitto:2 mosquitto -c /mosquitto-no-auth.conf
+"""
+
+import os
+import pathlib
+import queue
+import subprocess
+import sys
+import threading
+import time
+import typing
+import uuid
+
+import paho.mqtt.client as mqtt
+import pytest
+
+from mosp_controller.config import RemoteConfiguration
+from mosp_controller.mqtt.mqtt_data import MOSPConfiguration, MQTTData, RotationData
+from mosp_controller.remote.gui.app import GuiControllerClient
+from mosp_controller.topics import Topics
+
+BROKER = os.environ.get("MOSP_TEST_BROKER", "")
+
+pytestmark = [
+    pytest.mark.integration,
+    pytest.mark.skipif(not BROKER, reason="no MQTT broker, set MOSP_TEST_BROKER=host:port"),
+]
+
+TIMEOUT_S = 10.0
+
+
+def broker_address() -> typing.Tuple[str, int]:
+    host, _, port = BROKER.partition(":")
+    return host, int(port or 1883)
+
+
+class Controller:
+    """mosp-controller running as subprocess, collects its log output."""
+
+    def __init__(self, config_file: pathlib.Path):
+        self.lines: typing.List[str] = []
+        self._lock = threading.Lock()
+        self.process = subprocess.Popen(
+            [sys.executable, "-m", "mosp_controller.main", "--config", str(config_file), "--loglevel", "DEBUG", "--no-docker"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        threading.Thread(target=self._read_output, daemon=True).start()
+
+    def _read_output(self) -> None:
+        assert self.process.stdout is not None
+        for line in self.process.stdout:
+            with self._lock:
+                self.lines.append(line.rstrip())
+
+    def log_contains(self, text: str) -> bool:
+        with self._lock:
+            return any(text in line for line in self.lines)
+
+    def wait_for_log(self, text: str, timeout: float = TIMEOUT_S) -> bool:
+        return wait_until(lambda: self.log_contains(text), timeout)
+
+    def output(self) -> str:
+        with self._lock:
+            return "\n".join(self.lines)
+
+    def stop(self) -> None:
+        self.process.terminate()
+        try:
+            self.process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            self.process.kill()
+
+
+def wait_until(condition: typing.Callable[[], bool], timeout: float = TIMEOUT_S) -> bool:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if condition():
+            return True
+        time.sleep(0.05)
+    return condition()
+
+
+@pytest.fixture(scope="module")
+def robot_id() -> str:
+    # unique id: tests on a shared broker do not interfere with each other or with real MOSPs
+    return f"ci-{uuid.uuid4().hex[:8]}"
+
+
+@pytest.fixture(scope="module")
+def remote_config_file(tmp_path_factory: pytest.TempPathFactory) -> pathlib.Path:
+    host, port = broker_address()
+    path = tmp_path_factory.mktemp("remote") / "config_remote.ini"
+    path.write_text(f"[MQTT]\nhost = {host}\nport = {port}\n", encoding="utf-8")
+    return path
+
+
+@pytest.fixture(scope="module")
+def controller(tmp_path_factory: pytest.TempPathFactory, robot_id: str) -> typing.Iterator[Controller]:
+    host, port = broker_address()
+    config_file = tmp_path_factory.mktemp("controller") / "config.ini"
+    config_file.write_text(
+        f"[MOSP]\nrobot_id = {robot_id}\n"
+        "[SERIAL]\nport =\n"  # no serial interface
+        f"[MQTT]\nhost = {host}\nport = {port}\n"
+        "[SENSORS]\ntof_to_cm_scaling = 58\n"
+        "[PLATFORM]\nwheel_diameter_mm = 65\nwheel_base_mm = 130\nmax_pwm = 100\n",
+        encoding="utf-8",
+    )
+    process = Controller(config_file)
+    try:
+        assert process.wait_for_log("Publishing MOSP configuration"), "controller did not start:\n" + process.output()
+        yield process
+    finally:
+        process.stop()
+        # remove the retained configuration of the test MOSP from the broker
+        cleanup = mqtt.Client(client_id=f"cleanup-{uuid.uuid4().hex[:8]}", callback_api_version=mqtt.CallbackAPIVersion.VERSION2)
+        cleanup.connect(host, port)
+        cleanup.loop_start()
+        for topic in (Topics(robot_id).CONFIGURATION, Topics(robot_id).PLATFORM_FREQUENCY):
+            cleanup.publish(topic, b"", retain=True).wait_for_publish(timeout=5)
+        cleanup.loop_stop()
+        cleanup.disconnect()
+
+
+@pytest.fixture
+def gui_client(remote_config_file: pathlib.Path) -> typing.Iterator[typing.Tuple[GuiControllerClient, "queue.Queue"]]:
+    data_queue: "queue.Queue[typing.Tuple[str, MQTTData]]" = queue.Queue()
+    client = GuiControllerClient(data_queue, RemoteConfiguration(str(remote_config_file)))
+    assert wait_until(client.is_connected), "GUI client could not connect to the broker"
+    yield client, data_queue
+    client.disconnect()
+
+
+def wait_for_message(data_queue: "queue.Queue", condition: typing.Callable[[str, MQTTData], bool]) -> typing.Optional[MQTTData]:
+    deadline = time.monotonic() + TIMEOUT_S
+    while time.monotonic() < deadline:
+        try:
+            topic, data = data_queue.get(timeout=0.1)
+        except queue.Empty:
+            continue
+        if condition(topic, data):
+            return data
+    return None
+
+
+def test_gui_finds_mosp_by_retained_configuration(controller: Controller, gui_client, robot_id: str):
+    client, data_queue = gui_client
+
+    configuration = wait_for_message(
+        data_queue, lambda topic, data: isinstance(data, MOSPConfiguration) and data.robot_id == robot_id
+    )
+
+    assert isinstance(configuration, MOSPConfiguration), "configuration of the MOSP not received"
+    assert configuration.max_pwm == 100
+    assert any(sensor["topic"] == Topics(robot_id).WHEEL_RPM_LEFT for sensor in configuration.sensors)
+
+
+def test_gui_sends_nothing_before_selection(controller: Controller, gui_client):
+    client, _ = gui_client
+
+    client.send_motor(11, 11)
+    time.sleep(1.0)
+
+    assert not controller.log_contains("Received MotorCommand: 11")
+
+
+def test_gui_controls_selected_mosp(controller: Controller, gui_client, robot_id: str):
+    client, data_queue = gui_client
+    topics = Topics(robot_id)
+    client.select_robot(topics)
+    time.sleep(0.5)  # let the subscriptions become active
+
+    client.send_motor(12, -12)
+    assert controller.wait_for_log("Received MotorCommand: 12")
+    assert controller.wait_for_log("Received MotorCommand: -12")
+
+    # sensor data of the selected MOSP reaches the GUI (published here, as there is no serial interface)
+    client.publish(topics.WHEEL_RPM_LEFT, RotationData(timestamp=1, code=0x635, rpm=77))
+    data = wait_for_message(data_queue, lambda topic, d: topic == topics.WHEEL_RPM_LEFT)
+    assert isinstance(data, RotationData) and data.rpm == 77
+
+
+def test_invalid_message_does_not_stop_controller(controller: Controller, gui_client, robot_id: str):
+    client, _ = gui_client
+    topics = Topics(robot_id)
+    client.select_robot(topics)
+
+    client.client.publish(topics.MOTOR_LEFT, "this is not a message")
+    assert controller.wait_for_log("Dropping invalid message")
+
+    client.send_motor(13, 13)
+    assert controller.wait_for_log("Received MotorCommand: 13"), "controller stopped after invalid message"
+
+
+def test_cli_with_id(controller: Controller, remote_config_file: pathlib.Path, robot_id: str):
+    result = subprocess.run(
+        [sys.executable, "-m", "mosp_controller.remote.cli_main", "--config", str(remote_config_file), "--id", robot_id,
+         "--loglevel", "INFO"],
+        input="l 21\nx\n", capture_output=True, text=True, timeout=30,
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert controller.wait_for_log("Received MotorCommand: 21"), result.stdout + result.stderr
+
+
+def test_cli_selection_list(controller: Controller, remote_config_file: pathlib.Path, robot_id: str):
+    # the MOSP of this test run is not necessarily the only one on the broker: select it by its number
+    probe = subprocess.run(
+        [sys.executable, "-m", "mosp_controller.remote.cli_main", "--config", str(remote_config_file), "--loglevel", "INFO"],
+        input="x\n", capture_output=True, text=True, timeout=30,
+    )
+    numbers = [line.split(":")[0].strip() for line in probe.stdout.splitlines() if line.strip().endswith(f": {robot_id}")]
+    assert numbers, f"MOSP {robot_id} not in selection list:\n{probe.stdout}"
+
+    result = subprocess.run(
+        [sys.executable, "-m", "mosp_controller.remote.cli_main", "--config", str(remote_config_file), "--loglevel", "INFO"],
+        input=f"{numbers[0]}\nl 22\nx\n", capture_output=True, text=True, timeout=30,
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert controller.wait_for_log("Received MotorCommand: 22"), f"selected {numbers[0]}:\n{result.stdout}\n{result.stderr}"

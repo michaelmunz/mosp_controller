@@ -4,7 +4,6 @@ import typing
 
 from ..mqtt.mqtt_data import ControlCommand, MQTTData
 from ..mqtt.mqtt_client import BasicMQTTClient
-from ..mqtt.mqtt_data import ControlCommand
 import mosp_controller.utils as utils
 
 

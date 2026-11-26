@@ -16,7 +16,10 @@ dependencies = [
 [dependency-groups]
 # remote GUI (runs on the PC, not needed on the Raspberry Pi)
 gui = ["matplotlib>=3.9"]
-dev = ["pytest>=8"]
+dev = [
+    "pytest>=8",
+    "ruff>=0.17.6",
+]
 
 [project.scripts]
 # commands installed into .venv: <command> = "<module>:<function>"
@@ -39,3 +42,15 @@ default-groups = ["gui", "dev"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = [
+    "integration: needs a running MQTT broker, set MOSP_TEST_BROKER=host:port (skipped otherwise)",
+]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 120
+
+[tool.ruff.lint]
+# Start with rules that find real errors (pyflakes, pycodestyle errors, bugbear).
+# More rules (e.g. import sorting "I", pyupgrade "UP") can be enabled step by step.
+select = ["E4", "E7", "E9", "F", "B"]

@@ -6,14 +6,13 @@ import typing
 from ..mqtt.mqtt_data import MQTTData
 from abc import ABC, abstractmethod
 from ..mqtt.mqtt_client import BasicMQTTClient
-from ..mqtt.mqtt_data import MQTTData
 
 from ..serial_interface.serial_interface import SerialInterface
 
 
 
 class Sensor(ABC):
-    def __init__(self, serial_interface: SerialInterface, client_id: str, code: int, topic: str, topics_to_subscribe: typing.List[str] = []):
+    def __init__(self, serial_interface: SerialInterface, client_id: str, code: int, topic: str, topics_to_subscribe: typing.Optional[typing.List[str]] = None):
         """
         Args:
             client_id: name of the sensor, e.g. "imu"
@@ -42,7 +41,7 @@ class Sensor(ABC):
 
 
 class SensorPublisher(BasicMQTTClient):
-    def __init__(self, sensor: Sensor, client_id: str, topics_to_subscribe: typing.List[str] = []):
+    def __init__(self, sensor: Sensor, client_id: str, topics_to_subscribe: typing.Optional[typing.List[str]] = None):
         super().__init__(client_id, topics_to_subscribe)                
         self.sensor = sensor
         

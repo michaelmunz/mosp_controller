@@ -12,7 +12,7 @@ class MotorActor(Actor):
         self.is_emergency_stop_active = False  # Flag to indicate if emergency stop is active
     
     def on_command(self, command: ControlCommand) -> bool: 
-        if isinstance(command, MotorCommand) == True:
+        if isinstance(command, MotorCommand):
             if self.is_emergency_stop_active:
                 self.logger.warning("Emergency stop is active. Ignoring motor command.")
                 return True  # Return True to indicate that the command was handled, even if ignored.
@@ -21,7 +21,7 @@ class MotorActor(Actor):
             self._handle_motor_command(command)        
             return True
         
-        elif isinstance(command, EmergencyStopCommand) == True:
+        elif isinstance(command, EmergencyStopCommand):
             command = typing.cast(EmergencyStopCommand, command)
             
             self.logger.debug(f"Received EmergencyStopCommand: reason={command.reason}, active: {command.active}")

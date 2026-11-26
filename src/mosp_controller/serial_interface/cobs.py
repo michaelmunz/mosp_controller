@@ -12,7 +12,7 @@ def cobs_decode(data: bytes) -> bytes:
         idx += 1
         if code == 0 or idx + code - 1 > eof + 1:
             raise ValueError("Ungültiges COBS-Frame wegen code")
-        for i in range(code - 1):
+        for _ in range(code - 1):
             if idx >= eof:
                 raise ValueError("Ungültiges COBS-Frame wegen Range")
             output.append(data[idx])

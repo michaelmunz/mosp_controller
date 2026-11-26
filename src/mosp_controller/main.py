@@ -8,11 +8,9 @@ from mosp_controller.sensors.imu import IMU
 from mosp_controller.sensors.ultrasonic import Ultrasonic
 from mosp_controller.serial_interface.serial_interface import SerialInterface
 import sys
-from collections import deque
 from mosp_controller.platform import Platform
 from mosp_controller.actors.motor import MotorActor
 from mosp_controller.sensors.rotations import Rotations
-from mosp_controller.sensors.ir_distance import IRDistance
 
 from mosp_controller import config as config
 from mosp_controller.actors.base_actor import Actor
@@ -30,11 +28,13 @@ if os.name == 'nt':
     import docker
 
 
-def main(loglevel, config_filename: str = config.PLATFORM_CONFIG_FILE):
+def main(loglevel, config_filename: str = config.PLATFORM_CONFIG_FILE, start_broker: bool = USE_DOCKERIZED):
     logging.basicConfig(level=loglevel)
 
-    # config_local.ini (written by setup_local.sh) contains the robot_id of this MOSP
-    config.Configuration.load_from_file(config_filename, local_filename=config.LOCAL_CONFIG_FILE)
+    # config_local.ini (written by setup_local.sh) contains the robot_id of this MOSP.
+    # It belongs to the default configuration: a file given with --config is used as it is.
+    local_filename = config.LOCAL_CONFIG_FILE if os.path.abspath(config_filename) == config.PLATFORM_CONFIG_FILE else None
+    config.Configuration.load_from_file(config_filename, local_filename=local_filename)
     topics = Topics(config.CONFIG.robot_id)
     
     logger = logging.getLogger(__name__)
@@ -47,7 +47,7 @@ def main(loglevel, config_filename: str = config.PLATFORM_CONFIG_FILE):
     logger.debug(f"Using python interpreter at {pythonpath}")
     
     
-    if OS_WINDOWS:
+    if start_broker:
         logger.debug("Starting the mosquitto broker (if not already running)...")
         # start (dockerized) mosquitto broker
         try:
@@ -64,7 +64,7 @@ def main(loglevel, config_filename: str = config.PLATFORM_CONFIG_FILE):
         if not containers:
             logger.debug("Starting broker...")
             
-            broker = client.containers.run(image="eclipse-mosquitto",
+            client.containers.run(image="eclipse-mosquitto",
                                 volumes=[path_cwd + "/mosquitto/config:/mosquitto/config",
                                         path_cwd + "/mosquitto/data:/mosquitto/data",
                                         path_cwd + "/mosquitto/log:/mosquitto/log"],
@@ -83,7 +83,7 @@ def main(loglevel, config_filename: str = config.PLATFORM_CONFIG_FILE):
     if OS_WINDOWS:
         config.CONFIG.serial_port = None # for testing without actual serial device
     
-    logger.debug(f"Opening serial interface...")
+    logger.debug("Opening serial interface...")
     serial = SerialInterface(timeout=1)
     
     logger.debug("Creating sensors...")
@@ -177,11 +177,13 @@ def cli():
     """Entry point of the command `mosp-controller` (see [project.scripts] in pyproject.toml)."""
     parser = argparse.ArgumentParser(description="MOSP controller (runs on the Raspberry Pi)")
     parser.add_argument('--loglevel', type=str, default='INFO', help='Logging level (e.g., DEBUG, INFO, WARNING, ERROR)')
-    parser.add_argument('--config', type=str, default=config.PLATFORM_CONFIG_FILE, help='Path to the config INI file')
+    parser.add_argument('--config', type=str, default=config.PLATFORM_CONFIG_FILE, help='Path to the config INI file (default: cfg/config.ini + cfg/config_local.ini)')
+    parser.add_argument('--no-docker', action='store_true',
+                        help='Windows only: do not start the dockerized mosquitto broker (e.g. if a broker is already running)')
 
     args = parser.parse_args()
     loglevel = getattr(logging, args.loglevel.upper())
-    main(loglevel=loglevel, config_filename=args.config)
+    main(loglevel=loglevel, config_filename=args.config, start_broker=USE_DOCKERIZED and not args.no_docker)
 
 
 if __name__ == "__main__":

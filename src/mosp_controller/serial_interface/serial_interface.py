@@ -1,5 +1,4 @@
 from threading import Lock, Thread
-from typing import Union
 from typing import Protocol
 import serial 
 from .cobs import calculate_checksum, cobs_decode, cobs_encode, verify_checksum

@@ -110,8 +110,37 @@ src/mosp_controller/     Python package
   serial_interface/      serial protocol (COBS, checksum) to the microcontroller
   sensors/ actors/       serial <-> MQTT adapters for sensors and motors
   remote/                GUI (mosp-gui) and command line (mosp-remote-cli) for the PC
+  cfg/                   configuration files
+  topics.py              MQTT topic schema
 tests/                   unit tests (pytest)
-tools/                   standalone diagnostic scripts
+  integration/           end-to-end tests with a real MQTT broker
+.github/workflows/       continuous integration (GitHub Actions)
 ```
 
 To add a dependency use `uv add <package>` (or `uv add --group gui <package>` for GUI-only packages).
+
+## Tests and continuous integration
+
+```bash
+uv run pytest                   # all tests; integration tests are skipped without broker
+uv run ruff check               # lint
+```
+
+The integration tests in `tests/integration` start the controller as separate process and test it
+together with the GUI client and the CLI via a real MQTT broker. To run them locally, start a broker
+and tell the tests where it is:
+
+```bash
+docker run --rm -p 1883:1883 eclipse-mosquitto:2 mosquitto -c /mosquitto-no-auth.conf
+MOSP_TEST_BROKER=localhost:1883 uv run pytest          # bash
+$env:MOSP_TEST_BROKER="localhost:1883"; uv run pytest  # PowerShell
+```
+
+(In Git Bash, prefix the docker command with `MSYS_NO_PATHCONV=1`, otherwise the path of the config file is converted.)
+
+On every push and pull request, GitHub Actions (`.github/workflows/ci.yml`) runs:
+
+- **lint**: ruff, `uv.lock` matches `pyproject.toml`, `requirements-pi.txt` is up to date
+- **test**: unit and integration tests on Linux with Python 3.11 and 3.13 (Raspberry Pi OS Bookworm and Trixie)
+  against a Mosquitto broker
+- **test-windows**: unit tests on Windows
