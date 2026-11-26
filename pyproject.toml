@@ -18,13 +18,19 @@ dependencies = [
 gui = ["matplotlib>=3.9"]
 dev = ["pytest>=8"]
 
+[project.scripts]
+# commands installed into .venv: <command> = "<module>:<function>"
+mosp-controller = "mosp_controller.main:cli"
+mosp-gui = "mosp_controller.remote.gui_main:cli"
+mosp-remote-cli = "mosp_controller.remote.cli_main:cli"
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
+
 [tool.uv]
-# The code is not (yet) an installable package: scripts are started from src/.
-package = false
-# `uv sync` on the PC installs everything; on the Raspberry Pi use
-# `uv sync --no-default-groups` to install only the runtime dependencies.
+# `uv sync` on the PC installs everything (runtime + gui + dev).
 default-groups = ["gui", "dev"]
 
 [tool.pytest.ini_options]
-testpaths = ["src/tests"]
-pythonpath = ["src"]
+testpaths = ["tests"]

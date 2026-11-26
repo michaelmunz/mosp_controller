@@ -1,8 +1,14 @@
 import configparser
+import os
 
 
-global CONFIG 
+global CONFIG
 CONFIG = None
+
+# default configuration files, located next to this module
+CONFIG_DIR = os.path.dirname(os.path.abspath(__file__))
+PLATFORM_CONFIG_FILE = os.path.join(CONFIG_DIR, "config.ini")         # controller on the Raspberry Pi
+REMOTE_CONFIG_FILE = os.path.join(CONFIG_DIR, "config_remote.ini")    # GUI / CLI on the PC
 
 
 class Configuration:

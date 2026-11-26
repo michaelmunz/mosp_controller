@@ -823,7 +823,7 @@ wheels = [
 [[package]]
 name = "mosp-controller"
 version = "0.1.0"
-source = { virtual = "." }
+source = { editable = "." }
 default-groups = ["dev", "gui"]
 dependencies = [
     { name = "docker", marker = "sys_platform == 'win32'" },

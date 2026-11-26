@@ -1,7 +1,5 @@
 #!/bin/bash
 # Starts the MOSP controller on the Raspberry Pi.
-# Requires a virtual environment created with: uv sync --no-default-groups
+# Requires the virtual environment created by ./create_env.sh
 cd "$(dirname "$0")"
-source .venv/bin/activate
-cd src
-python3 main.py "$@"
+exec .venv/bin/mosp-controller "$@"

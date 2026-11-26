@@ -17,11 +17,11 @@ from mosp_controller.mqtt.mqtt_data import (
     UltrasonicData,
 )
 
-from remote.gui.imu_plot import IMUPanel
-from remote.gui.joystick import Joystick
-from remote.gui.safety_panel import EmergencyStopPanel, ObstaclePanel
-from remote.gui.sensor_panels import RotationDisplay, UltrasonicDisplay
-from remote.gui.slider_pad import SliderPad
+from mosp_controller.remote.gui.imu_plot import IMUPanel
+from mosp_controller.remote.gui.joystick import Joystick
+from mosp_controller.remote.gui.safety_panel import EmergencyStopPanel, ObstaclePanel
+from mosp_controller.remote.gui.sensor_panels import RotationDisplay, UltrasonicDisplay
+from mosp_controller.remote.gui.slider_pad import SliderPad
 
 TOPIC_IMU = "sensors/odometry/imu"
 TOPIC_ROTATIONS_LEFT = "sensors/rotations/rotations_left"

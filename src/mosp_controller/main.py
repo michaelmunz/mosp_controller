@@ -29,11 +29,9 @@ if os.name == 'nt':
     import docker
 
 
-def main(loglevel):
+def main(loglevel, config_filename: str = config.PLATFORM_CONFIG_FILE):
     logging.basicConfig(level=loglevel)
-    # get filename of current file
-    config_filename = os.path.join(os.path.dirname(__file__), "config.ini")
-    
+
     config.Configuration.load_from_file(config_filename)
     
     
@@ -175,11 +173,16 @@ def main(loglevel):
         sleep(1)
                             
 
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
+def cli():
+    """Entry point of the command `mosp-controller` (see [project.scripts] in pyproject.toml)."""
+    parser = argparse.ArgumentParser(description="MOSP controller (runs on the Raspberry Pi)")
     parser.add_argument('--loglevel', type=str, default='INFO', help='Logging level (e.g., DEBUG, INFO, WARNING, ERROR)')
-    
+    parser.add_argument('--config', type=str, default=config.PLATFORM_CONFIG_FILE, help='Path to the config INI file')
+
     args = parser.parse_args()
     loglevel = getattr(logging, args.loglevel.upper())
-    main(loglevel=loglevel)
-    
+    main(loglevel=loglevel, config_filename=args.config)
+
+
+if __name__ == "__main__":
+    cli()

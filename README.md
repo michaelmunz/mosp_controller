@@ -46,7 +46,7 @@ sudo apt install git python3-venv
 mkdir -p ~/mosp && cd ~/mosp
 git clone <repository-url> mosp_controller
 cd mosp_controller
-./create_env.sh                                   # creates .venv from requirements-pi.txt
+./create_env.sh                                   # creates .venv, installs requirements-pi.txt and the package
 
 # optional: start automatically at boot
 sudo cp mosp.service /etc/systemd/system/
@@ -57,12 +57,32 @@ Update later with `git pull && ./create_env.sh`.
 
 ## Run
 
+The project is installed as package `mosp_controller` into `.venv`, which provides these commands:
+
 ```bash
-uv run python src/main.py --loglevel DEBUG     # controller (on the Raspberry Pi)
-uv run python src/gui_controller.py            # remote GUI (on the PC)
+uv run mosp-gui                                # remote GUI (on the PC)
+uv run mosp-remote-cli                         # remote command line (on the PC)
+uv run mosp-controller --loglevel DEBUG        # controller (normally on the Raspberry Pi)
 uv run pytest                                  # tests
 ```
 
-On the Raspberry Pi the controller is started by the systemd service `mosp.service` via `run.sh`.
+All commands accept `--config <file>`. The default configuration files are
+`src/mosp_controller/config.ini` (controller) and `src/mosp_controller/config_remote.ini` (GUI / CLI).
+
+On the Raspberry Pi the controller is started by the systemd service `mosp.service` via `run.sh`,
+or manually with `.venv/bin/mosp-controller`.
+
+## Project structure
+
+```
+src/mosp_controller/     Python package
+  main.py                controller entry point (mosp-controller)
+  mqtt/                  MQTT clients and message classes
+  serial_interface/      serial protocol (COBS, checksum) to the microcontroller
+  sensors/ actors/       serial <-> MQTT adapters for sensors and motors
+  remote/                GUI (mosp-gui) and command line (mosp-remote-cli) for the PC
+tests/                   unit tests (pytest)
+tools/                   standalone diagnostic scripts
+```
 
 To add a dependency use `uv add <package>` (or `uv add --group gui <package>` for GUI-only packages).

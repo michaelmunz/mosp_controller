@@ -1,6 +1,5 @@
 import argparse
 import logging
-import os
 from time import sleep
 import typing
 
@@ -29,12 +28,11 @@ class MQTTControlClient(BasicMQTTClient):
         self.logger.debug(f"Received sensor data: {data.message_type} with timestamp {data.timestamp} from topic {topic}")
         
 
-def main(loglevel):
+def main(loglevel, config_filename: str = config.REMOTE_CONFIG_FILE):
     logging.basicConfig(level=loglevel)    
     logger = logging.getLogger(__name__)
     
 
-    config_filename = os.path.join(os.path.dirname(__file__), "config_remote.ini")    
     config.Configuration.load_from_file(config_filename)
     
     logger.debug("Starting remote controller...")
@@ -101,11 +99,16 @@ def main(loglevel):
 
                             
 
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
+def cli():
+    """Entry point of the command `mosp-remote-cli` (see [project.scripts] in pyproject.toml)."""
+    parser = argparse.ArgumentParser(description="MOSP remote command line (send motor commands, show sensor data)")
     parser.add_argument('--loglevel', type=str, default='DEBUG', help='Logging level (e.g., DEBUG, INFO, WARNING, ERROR)')
-    
+    parser.add_argument('--config', type=str, default=config.REMOTE_CONFIG_FILE, help='Path to the MQTT config INI file')
+
     args = parser.parse_args()
     loglevel = getattr(logging, args.loglevel.upper())
-    main(loglevel=loglevel)
-    
+    main(loglevel=loglevel, config_filename=args.config)
+
+
+if __name__ == "__main__":
+    cli()
