@@ -127,6 +127,25 @@ uv run ruff check               # lint
 uv run ruff format              # format the code (checked by CI)
 ```
 
+### Before committing and pushing
+
+Install the pre-commit hooks once per clone. They run ruff (lint + format) and a few file checks
+automatically on every `git commit`; a commit with errors is stopped, formatting is fixed directly
+(check the changes and run `git add` + `git commit` again):
+
+```bash
+uv run pre-commit install
+uv run pre-commit run --all-files    # run the hooks manually on all files
+```
+
+Before pushing, run all checks of the CI locally:
+
+```bash
+check.bat                            # Windows; integration tests with a temporary broker (needs Docker)
+check.bat --quick                    # without integration tests
+uv run python scripts/check.py       # Linux / Raspberry Pi
+```
+
 The integration tests in `tests/integration` start the controller as separate process and test it
 together with the GUI client and the CLI via a real MQTT broker. To run them locally, start a broker
 and tell the tests where it is:

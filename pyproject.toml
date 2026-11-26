@@ -17,6 +17,7 @@ dependencies = [
 # remote GUI (runs on the PC, not needed on the Raspberry Pi)
 gui = ["matplotlib>=3.9"]
 dev = [
+    "pre-commit>=4.6.2",
     "pytest>=8",
     "ruff>=0.17.6",
 ]
