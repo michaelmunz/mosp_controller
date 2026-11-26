@@ -29,6 +29,13 @@ class Configuration:
         global CONFIG
         CONFIG = self
         
+        # configparser silently ignores missing files, which leads to confusing errors later on
+        if not os.path.isfile(filename):
+            hint = ""
+            if os.path.abspath(filename) == REMOTE_CONFIG_FILE:
+                hint = " Copy config_remote_example.ini to config_remote.ini and set the IP address of the Raspberry Pi."
+            raise FileNotFoundError(f"Configuration file not found: {filename}.{hint}")
+
         # read configuration from file (e.g., JSON, YAML, etc.)
         config = configparser.ConfigParser()
         config.read(filename)

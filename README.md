@@ -69,6 +69,10 @@ uv run pytest                                  # tests
 All commands accept `--config <file>`. The default configuration files are
 `src/mosp_controller/config.ini` (controller) and `src/mosp_controller/config_remote.ini` (GUI / CLI).
 
+Before using the GUI or CLI for the first time, create your local remote configuration:
+copy `src/mosp_controller/config_remote_example.ini` to `config_remote.ini` in the same directory
+and set the IP address of the Raspberry Pi as MQTT `host`. `config_remote.ini` is ignored by git.
+
 On the Raspberry Pi the controller is started by the systemd service `mosp.service` via `run.sh`,
 or manually with `.venv/bin/mosp-controller`.
 

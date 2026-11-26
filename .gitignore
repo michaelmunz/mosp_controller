@@ -2,3 +2,6 @@
 *.pyc
 mosquitto/log/mosquitto.log
 mosquitto/data/mosquitto.db
+
+# local remote configuration (contains the IP address of the own MOSP), see config_remote_example.ini
+src/mosp_controller/config_remote.ini
