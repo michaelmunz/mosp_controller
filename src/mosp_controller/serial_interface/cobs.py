@@ -55,12 +55,3 @@ def calculate_checksum(data: bytes) -> int:
 def verify_checksum(package: bytes) -> bool:
     calculated_checksum = calculate_checksum(package[:-1])
     return calculated_checksum == package[-1]
-
-
-if __name__ == "__main__":
-    encoded_data = b"\x02\x63\x02\x28\x02\x8B\x00"
-    decoded = cobs_decode(encoded_data[:-1])  # remove end-of-frame marker before decoding
-    print(f"Decoded data: {decoded.hex(' ')}")
-    print(f"Checksum verification: {verify_checksum(decoded)}")
-    print(f"Sent data: {decoded[:-1].hex(' ')})")
-    

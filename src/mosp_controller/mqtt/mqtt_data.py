@@ -208,13 +208,3 @@ class ObstacleData(MQTTData):
     
     distance_mm: int
     sources: list[str]  # sources of the obstacle data, e.g., "ultrasonic", "ir_distance", etc.
-    
-
-if __name__ == "__main__":
-    # Example usage
-    cc1 = ControlCommand(timestamp=123456789)
-
-    cc1_json = cc1.to_json()
-    print(f"ControlCommand as JSON: {cc1_json}")
-    cc2 = ControlCommand.from_json(cc1_json)
-    print(f"ControlCommand from JSON: {cc2}")
