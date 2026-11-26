@@ -1,6 +1,6 @@
 from typing import Protocol
 
-from pydantic import typing
+import typing
 
 from ..mqtt.mqtt_data import ControlCommand, MQTTData
 from ..mqtt.mqtt_client import BasicMQTTClient
