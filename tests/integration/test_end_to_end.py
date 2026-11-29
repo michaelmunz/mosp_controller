@@ -24,7 +24,16 @@ import paho.mqtt.client as mqtt
 import pytest
 
 from mosp_controller.config import RemoteConfiguration
-from mosp_controller.mqtt.mqtt_data import MOSPConfiguration, MQTTData, RotationData
+from mosp_controller.mqtt.mqtt_data import (
+    AutonomousModeCommand,
+    EmergencyStopCommand,
+    MOSPConfiguration,
+    MQTTData,
+    ObstacleData,
+    PlatformModeState,
+    RotationData,
+    UltrasonicData,
+)
 from mosp_controller.remote.gui.app import GuiControllerClient
 from mosp_controller.topics import Topics
 
@@ -283,3 +292,97 @@ def test_cli_selection_list(controller: Controller, remote_config_file: pathlib.
     assert controller.wait_for_log("Received MotorCommand: 22"), (
         f"selected {numbers[0]}:\n{result.stdout}\n{result.stderr}"
     )
+
+
+def ultrasonic(dist_mm: int) -> UltrasonicData:
+    return UltrasonicData(timestamp=1, code=0x601, tof_us=dist_mm * 58 // 10, dist_mm=dist_mm)
+
+
+def test_platform_publishes_mode(controller: Controller, gui_client, robot_id: str):
+    client, data_queue = gui_client
+    topics = Topics(robot_id)
+    client.select_robot(topics)
+
+    state = wait_for_message(data_queue, lambda topic, data: topic == topics.MODE)
+
+    assert isinstance(state, PlatformModeState), "retained state/mode not received"
+    assert state.mode == AutonomousModeCommand.MANUAL_MODE
+
+
+def test_nodes_on_platform_stop_in_front_of_obstacle(controller: Controller, gui_client, robot_id: str):
+    """Distributed chain: GUI sets mode -> platform publishes state/mode -> obstacle_avoidance (a node
+    on the controller) is enabled; ultrasonic -> obstacle_detector -> obstacle -> emergency stop."""
+    client, data_queue = gui_client
+    topics = Topics(robot_id)
+    client.select_robot(topics)
+    time.sleep(0.5)
+
+    client.send_platform_mode(AutonomousModeCommand.AVOID_OBSTACLES_MODE)
+    state = wait_for_message(
+        data_queue,
+        lambda topic, data: (
+            isinstance(data, PlatformModeState) and data.mode == AutonomousModeCommand.AVOID_OBSTACLES_MODE
+        ),
+    )
+    assert state is not None, "platform did not report the mode 'avoid obstacles'"
+
+    try:
+        # sensor data as it would come from the bridge (there is no serial interface here)
+        client.publish(topics.ULTRASONIC, ultrasonic(150))
+
+        stop = wait_for_message(data_queue, lambda topic, data: isinstance(data, EmergencyStopCommand))
+        assert isinstance(stop, EmergencyStopCommand), "no emergency stop:\n" + controller.output()[-3000:]
+        assert stop.active and stop.reason == "obstacle"
+    finally:
+        # leave the MOSP usable for other tests
+        client.send_emergency_stop("manual_release", active=False)
+        client.send_platform_mode(AutonomousModeCommand.MANUAL_MODE)
+        time.sleep(0.5)
+
+
+def test_node_runs_as_separate_process(remote_config_file: pathlib.Path, gui_client):
+    """A node started with mosp-node (e.g. on the PC) works with the MOSP via the broker."""
+    client, data_queue = gui_client
+    robot_id = f"ci-{uuid.uuid4().hex[:8]}"  # own MOSP id: no controller runs for it, only the node
+    topics = Topics(robot_id)
+    client.select_robot(topics)
+
+    node = subprocess.Popen(
+        [
+            sys.executable,
+            "-m",
+            "mosp_controller.nodes.runner",
+            "obstacle_detector",
+            "--id",
+            robot_id,
+            "--config",
+            str(remote_config_file),
+        ],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    )
+    try:
+        # the node subscribes after connecting: publish until it reacts
+        obstacle = None
+        deadline = time.monotonic() + TIMEOUT_S
+        while obstacle is None and time.monotonic() < deadline:
+            client.publish(topics.ULTRASONIC, ultrasonic(300))
+            obstacle = wait_for_message_within(data_queue, lambda topic, data: topic == topics.OBSTACLE, 0.5)
+        assert isinstance(obstacle, ObstacleData), "node did not publish an obstacle"
+        assert obstacle.distance_mm == 300
+    finally:
+        node.terminate()
+        node.wait(timeout=5)
+
+
+def wait_for_message_within(data_queue: "queue.Queue", condition, timeout: float) -> typing.Optional[MQTTData]:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        try:
+            topic, data = data_queue.get(timeout=0.05)
+        except queue.Empty:
+            continue
+        if condition(topic, data):
+            return data
+    return None

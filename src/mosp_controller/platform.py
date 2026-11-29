@@ -1,14 +1,12 @@
 import typing
 
-from .obstacle_detector import ObstacleDetector
-
-from .obstacle_avoidance import ObstacleAvoidance
 from .mqtt.mqtt_data import (
     AutonomousModeCommand,
     ControlCommand,
     MotorCommand,
     PlatformFrequencyCommand,
     PlatformKinematicCommand,
+    PlatformModeState,
     EmergencyStopCommand,
 )
 from .mqtt.mqtt_command_client import MQTTCommandClient
@@ -32,10 +30,8 @@ class Platform:
         self.code = code
 
         self.logger = utils.get_logger(self)
-        self.obstacle_avoidance = ObstacleAvoidance(client_id="obstacle_avoidance", topics=topics)
-        self.obstacle_detector = ObstacleDetector(client_id="obstacle_detector", topics=topics)
 
-        self._set_mode(AutonomousModeCommand.MANUAL_MODE)
+        self.mode = AutonomousModeCommand.MANUAL_MODE
 
     def is_connected(self) -> bool:
         """Check if the platform is connected to the broker."""
@@ -56,12 +52,19 @@ class Platform:
             else:
                 self.mode = mode
                 self.logger.info(f"Platform mode set to: {mode}")
-            if mode == AutonomousModeCommand.AVOID_OBSTACLES_MODE:
-                self.obstacle_avoidance.enable(True)
-            else:
-                self.obstacle_avoidance.enable(False)
         else:
             self.logger.warning(f"Invalid mode: {mode}. Mode not changed.")
+        # always publish the (possibly unchanged) mode, so the sender of the command sees the result
+        self.publish_mode()
+
+    def publish_mode(self) -> None:
+        """Publish the current mode retained on state/mode.
+
+        Nodes depending on the mode (e.g. obstacle avoidance) and the GUI subscribe to it - instead of
+        the platform calling them directly. This way they can also run on another computer.
+        """
+        state = PlatformModeState(timestamp=utils.get_current_timestamp(), mode=self.mode)
+        self.command_client.publish(self.topics.MODE, state, retain=True)
 
     def on_command(self, command: ControlCommand) -> bool:
         if isinstance(command, PlatformFrequencyCommand):

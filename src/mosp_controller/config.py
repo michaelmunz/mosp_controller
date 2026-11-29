@@ -45,6 +45,7 @@ class Configuration:
     max_pwm: int
     wheel_base_mm: int
     wheel_diameter_mm: int
+    nodes: List[str]
 
     def __init__(self, filename: str, local_filename: Optional[str] = None):
         """Read the configuration from filename and, if it exists, from local_filename.
@@ -71,6 +72,9 @@ class Configuration:
         self.max_pwm = config.getint("PLATFORM", "max_pwm", fallback=0)
         self.wheel_base_mm = config.getint("PLATFORM", "wheel_base_mm", fallback=0)
         self.wheel_diameter_mm = config.getint("PLATFORM", "wheel_diameter_mm", fallback=0)
+        # nodes started by the controller, comma separated
+        nodes = config.get("NODES", "run", fallback="obstacle_detector, obstacle_avoidance")
+        self.nodes = [name.strip() for name in nodes.split(",") if name.strip()]
 
         global CONFIG
         CONFIG = self

@@ -16,6 +16,8 @@ from mosp_controller import config as config
 from mosp_controller.actors.base_actor import Actor
 from mosp_controller.mqtt.mqtt_data import MOSPConfiguration
 from mosp_controller.sensors.base_sensor import Sensor
+from mosp_controller.core.mqtt_bus import MqttBus
+from mosp_controller.nodes.runner import create_nodes
 from mosp_controller.topics import Topics
 
 OS_WINDOWS = False
@@ -116,8 +118,21 @@ def main(loglevel, config_filename: str = config.PLATFORM_CONFIG_FILE, start_bro
     motor_right = MotorActor(serial, client_id="motor_right", code=0x201, command_topic=topics.MOTOR_RIGHT)
     actors.append(motor_right)
 
+    # nodes: they share one MQTT connection; which nodes run here is configured in [NODES] run
+    logger.info(f"Starting nodes: {', '.join(config.CONFIG.nodes) or '(none)'}")
+    node_bus = MqttBus(config.CONFIG.mqtt_host, config.CONFIG.mqtt_port, client_id=f"{topics.robot_id}-nodes")
+    nodes = create_nodes(config.CONFIG.nodes, node_bus, topics)
+    for node in nodes:
+        node.start()
+    node_bus.connect()
+
     mosp_configuration: MOSPConfiguration = MOSPConfiguration(
-        robot_id=topics.robot_id, max_pwm=config.CONFIG.max_pwm, sensors=[], actors=[], platform={}
+        robot_id=topics.robot_id,
+        max_pwm=config.CONFIG.max_pwm,
+        sensors=[],
+        actors=[],
+        platform={},
+        nodes=[node.name for node in nodes],
     )
 
     for s in sensors:
@@ -155,6 +170,7 @@ def main(loglevel, config_filename: str = config.PLATFORM_CONFIG_FILE, start_bro
     mqtt_publisher = platform.command_client  # Use the platform's MQTT client to publish the configuration
     logger.debug(f"Publishing MOSP configuration to MQTT topic '{topics.CONFIGURATION}'...")
     mqtt_publisher.publish(topics.CONFIGURATION, mosp_configuration, retain=True)
+    platform.publish_mode()
 
     # always set platform frequency! Otherwise, no sensor data will be received from the platform (IMU, rotations, distance sensors)
     platform.set_platform_frequency(120)

@@ -1,0 +1,109 @@
+"""Message bus via an MQTT broker, see bus.py."""
+
+import logging
+import threading
+import typing
+
+import paho.mqtt.client as mqtt
+
+from ..mqtt.mqtt_data import MessageDecodeError, MQTTData
+from .bus import MessageHandler, Subscriptions
+
+
+class MqttBus:
+    """MessageBus via an MQTT broker. All nodes of a process share one MqttBus, i.e. one connection.
+
+    Usage:
+        bus = MqttBus("localhost", 1883, client_id="mosp01-nodes")
+        node = ObstacleDetector(bus, topics)
+        node.start()          # subscribes - possible before the connection exists
+        bus.connect()         # connects in the background and reconnects automatically
+        ...
+        bus.disconnect()
+
+    Threads: all handlers are called one after the other in the network thread of paho-mqtt.
+    A handler must therefore not block for a long time.
+    """
+
+    def __init__(self, host: str, port: int, client_id: str, keepalive: int = 60):
+        """Only creates the bus - the connection is established by connect().
+
+        client_id must be unique on the broker: two clients with the same id disconnect each other.
+        """
+        self.host = host
+        self.port = port
+        self.client_id = client_id
+        self.keepalive = keepalive
+        self.logger = logging.getLogger(f"MqttBus<{client_id}>")
+        self._subscriptions = Subscriptions(self.logger)
+        self._connected = threading.Event()
+
+        self.client = mqtt.Client(client_id=client_id, callback_api_version=mqtt.CallbackAPIVersion.VERSION2)  # type: ignore
+        self.client.on_connect = self._on_connect
+        self.client.on_disconnect = self._on_disconnect
+        self.client.on_message = self._on_message
+        # if the broker is not reachable (yet), try again after 1 s, 2 s, 4 s, ... up to 30 s
+        self.client.reconnect_delay_set(min_delay=1, max_delay=30)
+
+    # --- connection -------------------------------------------------------------------------
+
+    def connect(self) -> None:
+        """Connect to the broker in the background. Does not fail if the broker is not reachable yet."""
+        self.logger.info(f"Connecting to MQTT broker at {self.host}:{self.port} ...")
+        self.client.connect_async(self.host, self.port, self.keepalive)
+        self.client.loop_start()
+
+    def wait_until_connected(self, timeout: typing.Optional[float] = None) -> bool:
+        """Block until the connection is established. Returns False on timeout."""
+        return self._connected.wait(timeout)
+
+    def is_connected(self) -> bool:
+        return self._connected.is_set()
+
+    def disconnect(self) -> None:
+        """Disconnect. Messages published before are still sent (disconnect() before loop_stop())."""
+        self.client.disconnect()
+        self.client.loop_stop()
+
+    # --- MessageBus ---------------------------------------------------------------------------
+
+    def publish(self, topic: str, message: MQTTData, retain: bool = False) -> None:
+        payload = message.to_json()
+        self.logger.debug(f"Publishing to {topic}: {payload}")
+        self.client.publish(topic, payload, retain=retain)
+
+    def subscribe(self, topic_filter: str, handler: MessageHandler) -> None:
+        if self._subscriptions.add(topic_filter, handler) and self.is_connected():
+            self.client.subscribe(topic_filter)
+
+    def unsubscribe(self, topic_filter: str, handler: MessageHandler) -> None:
+        if self._subscriptions.remove(topic_filter, handler) and self.is_connected():
+            self.client.unsubscribe(topic_filter)
+
+    # --- paho callbacks (network thread) --------------------------------------------------------
+
+    def _on_connect(self, client, userdata, flags, reason_code, properties) -> None:
+        if reason_code.is_failure:
+            self.logger.error(f"Connection to MQTT broker failed: {reason_code}")
+            return
+        self.logger.info(f"Connected to MQTT broker at {self.host}:{self.port}")
+        # (re)subscribe all topic filters: after a reconnect the broker has forgotten them
+        for topic_filter in self._subscriptions.topic_filters():
+            self.client.subscribe(topic_filter)
+        self._connected.set()
+
+    def _on_disconnect(self, client, userdata, flags, reason_code, properties) -> None:
+        self._connected.clear()
+        if reason_code.is_failure:
+            self.logger.warning(f"Connection to MQTT broker lost ({reason_code}), reconnecting ...")
+
+    def _on_message(self, client, userdata, msg: mqtt.MQTTMessage) -> None:
+        if not msg.payload:
+            return  # empty payload: a retained message was deleted
+        try:
+            message = MQTTData.from_json(msg.payload)
+        except MessageDecodeError as e:
+            # a single invalid message must not stop the bus
+            self.logger.warning(f"Dropping invalid message on topic {msg.topic}: {e}")
+            return
+        self._subscriptions.dispatch(msg.topic, message)

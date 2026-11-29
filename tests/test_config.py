@@ -127,3 +127,23 @@ def test_missing_remote_config_gives_hint():
         pytest.skip("local config_remote.ini exists")
     with pytest.raises(FileNotFoundError, match="config_remote_example.ini"):
         RemoteConfiguration(config.REMOTE_CONFIG_FILE)
+
+
+def test_nodes_default(tmp_path: pathlib.Path):
+    filename = write(tmp_path / "config.ini", BASE_CONFIG + "\n[MOSP]\nrobot_id = mosp01\n")
+
+    assert Configuration(filename).nodes == ["obstacle_detector", "obstacle_avoidance"]
+
+
+def test_nodes_overridden_locally(tmp_path: pathlib.Path):
+    """A node is moved to the PC by removing it from the list in config_local.ini."""
+    filename = write(tmp_path / "config.ini", BASE_CONFIG + "\n[NODES]\nrun = obstacle_detector, obstacle_avoidance\n")
+    local = write(tmp_path / "config_local.ini", "[MOSP]\nrobot_id = mosp01\n[NODES]\nrun = obstacle_detector\n")
+
+    assert Configuration(filename, local_filename=local).nodes == ["obstacle_detector"]
+
+
+def test_no_nodes(tmp_path: pathlib.Path):
+    filename = write(tmp_path / "config.ini", BASE_CONFIG + "\n[MOSP]\nrobot_id = mosp01\n[NODES]\nrun =\n")
+
+    assert Configuration(filename).nodes == []

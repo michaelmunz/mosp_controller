@@ -27,6 +27,7 @@ dev = [
 mosp-controller = "mosp_controller.main:cli"
 mosp-gui = "mosp_controller.remote.gui_main:cli"
 mosp-remote-cli = "mosp_controller.remote.cli_main:cli"
+mosp-node = "mosp_controller.nodes.runner:cli"
 
 [build-system]
 requires = ["uv_build>=0.13,<0.14"]

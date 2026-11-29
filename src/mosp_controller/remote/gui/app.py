@@ -15,6 +15,7 @@ from mosp_controller.mqtt.mqtt_data import (
     MotorCommand,
     MQTTData,
     ObstacleData,
+    PlatformModeState,
     RotationData,
     UltrasonicData,
 )
@@ -89,6 +90,7 @@ class GuiControllerClient(BasicMQTTClient):
             topics.ULTRASONIC,
             topics.OBSTACLE,
             topics.EMERGENCY_STOP,
+            topics.MODE,
         ]
 
     def select_robot(self, topics: typing.Optional[Topics]) -> None:
@@ -249,7 +251,7 @@ class GuiApp(tk.Tk):
         self._max_pwm = configuration.max_pwm
         self._mqtt_client.select_robot(self._topics)
 
-        # the actual mode of the new MOSP is not known yet (no state topic), start in manual mode
+        # shown until the retained state/mode of the MOSP arrives (immediately after subscribing)
         self._mode_var.set("Manuell")
         self._update_controls_enabled()
         self.title(f"MOSP Controller - {robot_id}")
@@ -302,6 +304,17 @@ class GuiApp(tk.Tk):
             self._estop_panel.show_stop(data)
             if data.active:
                 self._slider_pad.stop()
+        elif topic == topics.MODE and isinstance(data, PlatformModeState):
+            self._show_mode(data.mode)
+
+    def _show_mode(self, mode: int) -> None:
+        """Show the mode reported by the platform (it may have been changed by someone else)."""
+        labels = [label for label, value in PLATFORM_MODES.items() if value == mode]
+        if labels:
+            self._mode_var.set(labels[0])
+            self._update_controls_enabled()
+        else:
+            self.logger.warning(f"Unknown platform mode {mode}")
 
     def _motor_send_tick(self) -> None:
         if self._topics is not None:

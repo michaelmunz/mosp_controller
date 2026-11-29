@@ -118,6 +118,7 @@ class MOSPConfiguration(MQTTData):
     sensors: list[dict]  # List of sensors with their configuration
     actors: list[dict]  # List of actors with their configuration
     platform: dict
+    nodes: list[str] = []  # names of the nodes running on the Raspberry Pi
 
 
 #######
@@ -167,6 +168,20 @@ class AutonomousModeCommand(ControlCommand):
     FULL_AUTONOMOUS_MODE: ClassVar[int] = 1
     AVOID_OBSTACLES_MODE: ClassVar[int] = 2
 
+    mode: int
+
+
+class PlatformModeState(MQTTData):
+    """Current mode of the platform, published retained by the platform on mosp/<robot_id>/state/mode.
+
+    Nodes that depend on the mode (e.g. obstacle avoidance) and the GUI subscribe to it - also when
+    they are started later or run on another computer.
+
+    Attributes:
+        mode: one of the modes defined in AutonomousModeCommand (MANUAL_MODE, ...)
+    """
+
+    timestamp: int
     mode: int
 
 

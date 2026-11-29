@@ -68,7 +68,7 @@ All topics follow the schema `mosp/<robot_id>/<kind>/<component>[/<detail>]`, de
 |---|---|---|
 | `sensor` | measurement from the hardware | `mosp/mosp01/sensor/imu`, `mosp/mosp01/sensor/wheel_rpm/left` |
 | `cmd` | request to a component | `mosp/mosp01/cmd/motor/left`, `mosp/mosp01/cmd/platform/emergency_stop` |
-| `state` | current state (retained) | `mosp/mosp01/state/configuration` |
+| `state` | current state (retained) | `mosp/mosp01/state/configuration`, `mosp/mosp01/state/mode` |
 | `event` | derived information | `mosp/mosp01/event/obstacle` |
 
 Messages are JSON objects with the message type as first field, e.g.
@@ -82,6 +82,7 @@ The project is installed as package `mosp_controller` into `.venv`, which provid
 uv run mosp-gui                                # remote GUI (on the PC)
 uv run mosp-remote-cli                         # remote command line (on the PC)
 uv run mosp-controller --loglevel DEBUG        # controller (normally on the Raspberry Pi)
+uv run mosp-node <node> --id <robot id>        # single nodes, e.g. on the PC (see "Nodes")
 uv run pytest                                  # tests
 ```
 
@@ -101,11 +102,75 @@ after a MOSP was selected. The CLI lists them as well, or takes the id directly:
 On the Raspberry Pi the controller is started by the systemd service `mosp.service` via `run.sh`,
 or manually with `.venv/bin/mosp-controller`.
 
+## Nodes
+
+A node is a building block that does one job, e.g. detecting obstacles. It communicates only via
+messages on MQTT topics and does not know where the other nodes run. Therefore every node can run
+on the Raspberry Pi or on a PC:
+
+```
+ Raspberry Pi                                           PC
+┌────────────────────────────────────┐  MQTT  ┌──────────────────────────────────┐
+│ mosp-controller                    │◄──────►│ mosp-gui                         │
+│   serial interface, sensors, motors│        │ mosp-node obstacle_avoidance ... │
+│   platform (publishes state/mode)  │        │   (nodes moved to the PC)        │
+│   nodes from [NODES] run           │        └──────────────────────────────────┘
+└────────────────────────────────────┘
+```
+
+| Node | Subscribes | Publishes |
+|---|---|---|
+| `obstacle_detector` | `sensor/ultrasonic` | `event/obstacle` (distance < 400 mm) |
+| `obstacle_avoidance` | `state/mode`, `event/obstacle` | `cmd/platform/emergency_stop` (in mode "avoid obstacles", distance < 200 mm) |
+
+The controller starts the nodes listed in `[NODES] run` of `cfg/config.ini`. To run a node on the PC
+instead, remove it from the list on the Raspberry Pi (in `cfg/config_local.ini`, so the change stays
+local) and start it on the PC:
+
+```bash
+uv run mosp-node obstacle_avoidance --id mosp01      # broker from cfg/config_remote.ini
+```
+
+### Writing a node
+
+```python
+from mosp_controller.core import Node
+from mosp_controller.mqtt.mqtt_data import ObstacleData, UltrasonicData
+
+
+class ObstacleDetector(Node):
+    node_name = "obstacle_detector"
+
+    def start(self) -> None:
+        # call on_ultrasonic for every UltrasonicData message on the ultrasonic topic
+        self.subscribe(self.topics.ULTRASONIC, self.on_ultrasonic, UltrasonicData)
+
+    def on_ultrasonic(self, data: UltrasonicData) -> None:
+        if data.dist_mm < 400:
+            self.publish(self.topics.OBSTACLE, ObstacleData(distance_mm=data.dist_mm, sources=["ultrasonic"]))
+```
+
+A node gets everything it needs in its constructor: the message bus and the topics of its MOSP
+(dependency injection). It never connects to the broker itself. This is why it can be tested with
+an `InMemoryBus` - without broker and hardware, see `tests/test_nodes.py`:
+
+```python
+bus, topics = InMemoryBus(), Topics("test")
+ObstacleDetector(bus, topics).start()
+bus.publish(topics.ULTRASONIC, UltrasonicData(timestamp=1, code=0x601, tof_us=1160, dist_mm=200))
+assert bus.messages(topics.OBSTACLE) == [ObstacleData(distance_mm=200, sources=["ultrasonic"])]
+```
+
+New nodes are added to `NODES` in `src/mosp_controller/nodes/__init__.py`, then they can be started
+with `mosp-node` and listed in `[NODES] run`.
+
 ## Project structure
 
 ```
 src/mosp_controller/     Python package
   main.py                controller entry point (mosp-controller)
+  core/                  node architecture: MessageBus (MqttBus, InMemoryBus) and Node base class
+  nodes/                 the nodes; runner.py: mosp-node
   mqtt/                  MQTT clients and message classes
   serial_interface/      serial protocol (COBS, checksum) to the microcontroller
   sensors/ actors/       serial <-> MQTT adapters for sensors and motors

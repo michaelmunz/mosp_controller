@@ -81,6 +81,7 @@ class Topics:
 
         # states (retained)
         self.CONFIGURATION = self.state("configuration")
+        self.MODE = self.state("mode")
 
         # events
         self.OBSTACLE = self.event("obstacle")
