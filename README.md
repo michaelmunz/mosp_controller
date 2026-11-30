@@ -227,7 +227,7 @@ src/mosp_controller/     Python package
   main.py                controller entry point (mosp-controller)
   core/                  node architecture: MessageBus (MqttBus, InMemoryBus) and Node base class
   nodes/                 the nodes; runner.py: mosp-node
-  mqtt/                  MQTT clients and message classes
+  mqtt/                  message classes (MQTTData and subclasses)
   serial_interface/      serial interface (COBS, checksum) to the microcontroller
   protocol.py            codes of sensors and actuators in the serial protocol (tables)
   remote/                GUI (mosp-gui) and command line (mosp-remote-cli) for the PC

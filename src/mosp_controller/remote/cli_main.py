@@ -1,15 +1,17 @@
+"""Command line to control a MOSP from the PC: command `mosp-remote-cli`."""
+
 import argparse
 import logging
 import sys
 import threading
-from time import sleep
 import typing
 import uuid
+from time import sleep
 
-from mosp_controller import utils
-from mosp_controller.mqtt.mqtt_client import BasicMQTTClient
 import mosp_controller.mqtt.mqtt_data as mqqtd
 from mosp_controller import config as config
+from mosp_controller import utils
+from mosp_controller.core.mqtt_bus import MqttBus
 from mosp_controller.topics import ALL_PLATFORM_CONFIGURATIONS, Topics, platform_id_from_topic
 
 # time to wait for the (retained) configurations of the MOSPs after connecting
@@ -17,43 +19,30 @@ DISCOVERY_TIME_S = 2.0
 # interval of the heartbeats for the safety node (it stops the platform after 1 s without heartbeat)
 HEARTBEAT_INTERVAL_S = 0.2
 
+logger = logging.getLogger(__name__)
 
-class MQTTControlClient(BasicMQTTClient):
-    """MQTT client of the command line: finds the MOSPs on the broker and shows received sensor data."""
 
-    def __init__(self, remote_config: config.RemoteConfiguration):
-        # platform id -> configuration, filled from the MQTT thread
-        self.platforms: typing.Dict[str, mqqtd.MOSPConfiguration] = {}
-        self._platforms_lock = threading.Lock()
-        # random suffix: several clients may be connected at the same time without disconnecting each other
-        self.operator_id = f"cli-{uuid.uuid4().hex[:8]}"
-        super().__init__(
-            client_id="cli",
-            topics_to_subscribe=[ALL_PLATFORM_CONFIGURATIONS],
-            host=remote_config.mqtt_host,
-            port=remote_config.mqtt_port,
-            mqtt_client_id=self.operator_id,
-        )
-        self.logger = utils.get_logger(self, "cli")
+class PlatformDirectory:
+    """Collects the configurations of all MOSPs on the broker (retained on .../state/configuration)."""
 
-    def found_platforms(self) -> typing.List[str]:
-        with self._platforms_lock:
-            return sorted(self.platforms)
+    def __init__(self):
+        # platform id -> configuration, filled from the network thread of the bus
+        self._platforms: typing.Dict[str, mqqtd.MOSPConfiguration] = {}
+        self._lock = threading.Lock()
 
-    def on_mqtt_data(self, data: mqqtd.MQTTData, topic: str) -> None:
-        """The callback for when a message is received from the broker"""
-        if isinstance(data, mqqtd.MOSPConfiguration):
-            if platform_id_from_topic(topic) == data.platform_id:
-                with self._platforms_lock:
-                    self.platforms[data.platform_id] = data
-            return
+    def on_configuration(self, topic: str, message: mqqtd.MQTTData) -> None:
+        if isinstance(message, mqqtd.MOSPConfiguration) and platform_id_from_topic(topic) == message.platform_id:
+            with self._lock:
+                self._platforms[message.platform_id] = message
 
-        if not isinstance(data, mqqtd.SensorData):
-            self.logger.debug("Received message is not a SensorData. Ignoring.")
-            return
-        self.logger.debug(
-            f"Received sensor data: {data.message_type} with timestamp {data.timestamp} from topic {topic}"
-        )
+    def platform_ids(self) -> typing.List[str]:
+        with self._lock:
+            return sorted(self._platforms)
+
+
+def show_sensor_data(topic: str, message: mqqtd.MQTTData) -> None:
+    if isinstance(message, mqqtd.SensorData):
+        logger.debug(f"Received sensor data: {message.message_type} with timestamp {message.timestamp} from {topic}")
 
 
 def select_platform(platforms: typing.List[str]) -> typing.Optional[str]:
@@ -72,28 +61,31 @@ def select_platform(platforms: typing.List[str]) -> typing.Optional[str]:
 
 def main(loglevel, config_filename: str = config.REMOTE_CONFIG_FILE, platform_id: typing.Optional[str] = None):
     logging.basicConfig(level=loglevel)
-    logger = logging.getLogger(__name__)
 
     remote_config = config.RemoteConfiguration(config_filename)
 
     logger.debug("Starting remote controller...")
-    mqtt_client = MQTTControlClient(remote_config)
+    # random suffix: several clients may be connected at the same time without disconnecting each other
+    operator_id = f"cli-{uuid.uuid4().hex[:8]}"
+    bus = MqttBus(remote_config.mqtt_host, remote_config.mqtt_port, client_id=operator_id)
+    directory = PlatformDirectory()
+    bus.subscribe(ALL_PLATFORM_CONFIGURATIONS, directory.on_configuration)
+    bus.connect()
 
-    while not mqtt_client.is_connected():
+    while not bus.wait_until_connected(timeout=1):
         logger.info("Waiting for MQTT connection...")
-        sleep(1)
     logger.info("MQTT connection established.")
 
     if platform_id is None:
         sleep(DISCOVERY_TIME_S)  # the configurations are retained and arrive right after subscribing
-        platforms = mqtt_client.found_platforms()
+        platforms = directory.platform_ids()
         if not platforms:
             print(f"No MOSP found on the broker {remote_config.mqtt_host}:{remote_config.mqtt_port}.")
-            mqtt_client.disconnect()
+            bus.disconnect()
             sys.exit(1)
         platform_id = select_platform(platforms)
         if platform_id is None:
-            mqtt_client.disconnect()
+            bus.disconnect()
             return
 
     topics = Topics(platform_id)
@@ -105,15 +97,14 @@ def main(loglevel, config_filename: str = config.REMOTE_CONFIG_FILE, platform_id
         # topics.IR_DISTANCE,
         # topics.ULTRASONIC,
     ]:
-        mqtt_client.subscribe(topic)
+        bus.subscribe(topic, show_sensor_data)
 
     # sign of life for the safety node: if it stops (e.g. the CLI crashes), the platform is stopped
-    operator_id = mqtt_client.operator_id
     stop_heartbeat = threading.Event()
 
     def send_heartbeat(active: bool) -> None:
         heartbeat = mqqtd.Heartbeat(timestamp=utils.get_current_timestamp(), client_id=operator_id, active=active)
-        mqtt_client.publish(topics.HEARTBEAT, heartbeat)
+        bus.publish(topics.HEARTBEAT, heartbeat)
 
     def heartbeat_loop() -> None:
         while not stop_heartbeat.wait(HEARTBEAT_INTERVAL_S):
@@ -144,24 +135,22 @@ def main(loglevel, config_filename: str = config.REMOTE_CONFIG_FILE, platform_id
         elif cmds[0] == "l":
             pwm = int(cmds[1])
             logger.info(f"Publishing command left motor {pwm}")
-            cmd = mqqtd.MotorCommand(timestamp=utils.get_current_timestamp(), pwm=pwm)
-            mqtt_client.publish(topics.MOTOR_LEFT, cmd)
+            bus.publish(topics.MOTOR_LEFT, mqqtd.MotorCommand(timestamp=utils.get_current_timestamp(), pwm=pwm))
         elif cmds[0] == "r":
             pwm = int(cmds[1])
             logger.info(f"Publishing command right motor {pwm}")
-            cmd = mqqtd.MotorCommand(timestamp=utils.get_current_timestamp(), pwm=pwm)
-            mqtt_client.publish(topics.MOTOR_RIGHT, cmd)
+            bus.publish(topics.MOTOR_RIGHT, mqqtd.MotorCommand(timestamp=utils.get_current_timestamp(), pwm=pwm))
         elif cmds[0] in ("s", "f"):
             active = cmds[0] == "s"
             request = mqqtd.EmergencyStopCommand(
                 timestamp=utils.get_current_timestamp(), reason="manual" if active else "manual_release", active=active
             )
-            mqtt_client.publish(topics.EMERGENCY_STOP, request)
+            bus.publish(topics.EMERGENCY_STOP, request)
 
     logger.info("Exiting remote controller...")
     stop_heartbeat.set()
     send_heartbeat(False)  # sign off: no emergency stop
-    mqtt_client.disconnect()
+    bus.disconnect()
 
 
 def cli():

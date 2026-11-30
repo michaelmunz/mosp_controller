@@ -232,7 +232,8 @@ def test_invalid_message_does_not_stop_controller(controller: Controller, gui_cl
     topics = Topics(platform_id)
     client.select_platform(topics)
 
-    client.client.publish(topics.MOTOR_LEFT, "this is not a message")
+    # raw paho client of the MqttBus: publish something that is not a message
+    client.bus.client.publish(topics.MOTOR_LEFT, "this is not a message")  # type: ignore[attr-defined]
     assert controller.wait_for_log("Dropping invalid message")
 
     client.send_motor(13, 13)

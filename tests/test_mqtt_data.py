@@ -1,10 +1,8 @@
 import json
-import logging
 import typing
 
 import pytest
 
-from mosp_controller.mqtt.mqtt_client import BasicMQTTClient
 from mosp_controller.mqtt.mqtt_data import (
     AutonomousModeCommand,
     ControlCommand,
@@ -131,31 +129,3 @@ def test_duplicate_message_type_is_rejected():
 
         class MotorCommand(MQTTData):  # same name as the existing MotorCommand  # noqa: F811
             pwm: int
-
-
-class _RecordingClient(BasicMQTTClient):
-    """BasicMQTTClient without broker connection, records received messages."""
-
-    def __init__(self):  # does not call super().__init__, which would connect to the broker
-        self.logger = logging.getLogger("RecordingClient")
-        self.received: typing.List[typing.Tuple[MQTTData, str]] = []
-
-    def on_mqtt_data(self, data: MQTTData, topic: str) -> None:
-        self.received.append((data, topic))
-
-
-class _FakeMessage:
-    def __init__(self, topic: str, payload: bytes):
-        self.topic = topic
-        self.payload = payload
-
-
-def test_on_message_drops_invalid_message_and_keeps_working():
-    client = _RecordingClient()
-
-    client.on_message(None, None, _FakeMessage("commands/motor/motor_left", b'{"type": "NoSuchMessage"}'))  # type: ignore[arg-type]
-    client.on_message(None, None, _FakeMessage("commands/motor/motor_left", b"garbage"))  # type: ignore[arg-type]
-    valid = MotorCommand(timestamp=1, pwm=10)
-    client.on_message(None, None, _FakeMessage("commands/motor/motor_left", valid.to_json().encode()))  # type: ignore[arg-type]
-
-    assert client.received == [(valid, "commands/motor/motor_left")]

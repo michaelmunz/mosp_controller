@@ -6,7 +6,8 @@ import typing
 import uuid
 from mosp_controller.config import RemoteConfiguration
 import mosp_controller.utils as utils
-from mosp_controller.mqtt.mqtt_client import BasicMQTTClient
+from mosp_controller.core.bus import MessageBus
+from mosp_controller.core.mqtt_bus import MqttBus
 from mosp_controller.mqtt.mqtt_data import (
     AutonomousModeCommand,
     EmergencyStopCommand,
@@ -64,32 +65,48 @@ def mix_arcade_drive(x: float, y: float) -> typing.Tuple[float, float]:
     return left / largest, right / largest
 
 
-class GuiControllerClient(BasicMQTTClient):
-    """Combined send+receive MQTT client for the GUI.
+class GuiControllerClient:
+    """Connection of the GUI to the MOSPs: sends commands and puts received messages into a queue.
 
-    Runs on paho-mqtt's background thread for on_message - must never touch
-    Tk widgets directly, only enqueue for the Tk main thread to drain.
+    Received messages arrive in the network thread of the bus - they must never touch Tk widgets
+    directly, so they are put into data_queue, which the Tk main thread drains.
 
-    The queue gets the source topic as well: RotationData is structurally identical
-    for the left/right wheel sensors, and the topic is the only way to tell them apart.
+    The queue gets the source topic as well: RotationData is structurally identical for the
+    left/right wheel sensors, and the topic is the only way to tell them apart.
 
     The client always listens to the configurations and online states of all MOSPs on the broker.
     The topics of one MOSP are only subscribed after it was selected with select_platform().
     """
 
-    def __init__(self, data_queue: "queue.Queue[typing.Tuple[str, MQTTData]]", remote_config: RemoteConfiguration):
+    def __init__(
+        self,
+        data_queue: "queue.Queue[typing.Tuple[str, MQTTData]]",
+        remote_config: RemoteConfiguration,
+        bus: typing.Optional[MessageBus] = None,
+    ):
+        """
+        Args:
+            data_queue: received messages (topic, message) for the Tk main thread
+            remote_config: MQTT broker to connect to (not used if bus is given)
+            bus: message bus to use, e.g. an InMemoryBus in tests. Default: an MqttBus that connects
+                 to the broker of remote_config.
+        """
         self._queue = data_queue
         self.topics: typing.Optional[Topics] = None  # topics of the selected MOSP
         # random suffix: several GUIs may be connected at the same time without disconnecting each other
         self.operator_id = f"gui-{uuid.uuid4().hex[:8]}"
-        super().__init__(
-            client_id="gui",
-            topics_to_subscribe=[ALL_PLATFORM_CONFIGURATIONS, ALL_PLATFORM_ONLINE_STATES],
-            host=remote_config.mqtt_host,
-            port=remote_config.mqtt_port,
-            mqtt_client_id=self.operator_id,
-        )
-        self.logger = utils.get_logger(self)
+        self.logger = logging.getLogger(f"GuiControllerClient<{self.operator_id}>")
+
+        self._mqtt_bus: typing.Optional[MqttBus] = None
+        if bus is None:
+            self._mqtt_bus = MqttBus(remote_config.mqtt_host, remote_config.mqtt_port, client_id=self.operator_id)
+            bus = self._mqtt_bus
+        self.bus: MessageBus = bus
+
+        self.bus.subscribe(ALL_PLATFORM_CONFIGURATIONS, self._receive)
+        self.bus.subscribe(ALL_PLATFORM_ONLINE_STATES, self._receive)
+        if self._mqtt_bus is not None:
+            self._mqtt_bus.connect()
 
     @staticmethod
     def platform_topics(topics: Topics) -> typing.List[str]:
@@ -110,15 +127,30 @@ class GuiControllerClient(BasicMQTTClient):
             # sign off at the previous MOSP, so its safety node does not trigger an emergency stop
             self.send_heartbeat(active=False)
             for topic in self.platform_topics(self.topics):
-                self.unsubscribe(topic)
+                self.bus.unsubscribe(topic, self._receive)
         self.topics = topics
         if topics is not None:
             for topic in self.platform_topics(topics):
-                self.subscribe(topic)
+                self.bus.subscribe(topic, self._receive)
 
-    def on_mqtt_data(self, data: MQTTData, topic: str) -> None:
-        self.logger.debug(f"Received: {data.message_type} from topic {topic}")
-        self._queue.put_nowait((topic, data))
+    def _receive(self, topic: str, message: MQTTData) -> None:
+        """Called by the bus (network thread) for every received message."""
+        self.logger.debug(f"Received: {message.message_type} from topic {topic}")
+        self._queue.put_nowait((topic, message))
+
+    # --- connection ---------------------------------------------------------------------------------------
+
+    def is_connected(self) -> bool:
+        return self._mqtt_bus.is_connected() if self._mqtt_bus is not None else True
+
+    def disconnect(self) -> None:
+        if self._mqtt_bus is not None:
+            self._mqtt_bus.disconnect()
+
+    # --- commands -------------------------------------------------------------------------------------------
+
+    def publish(self, topic: str, message: MQTTData) -> None:
+        self.bus.publish(topic, message)
 
     def send_motor(self, pwm_left: int, pwm_right: int) -> None:
         if self.topics is None:
@@ -171,7 +203,7 @@ class GuiApp(tk.Tk):
 
         self._build_widgets()
 
-        self._mqtt_client = GuiControllerClient(self._data_queue, remote_config)
+        self._platform_client = GuiControllerClient(self._data_queue, remote_config)
 
         self.protocol("WM_DELETE_WINDOW", self._on_close)
         self._poll_job = self.after(QUEUE_POLL_INTERVAL_MS, self._drain_queue)
@@ -280,7 +312,7 @@ class GuiApp(tk.Tk):
             return
 
         # stop the previously selected MOSP before switching
-        self._mqtt_client.send_motor(0, 0)
+        self._platform_client.send_motor(0, 0)
         self._slider_pad.stop()
         self._target_x = self._target_y = 0.0
         self._last_sent_pwm = None
@@ -288,7 +320,7 @@ class GuiApp(tk.Tk):
         configuration = self._platforms[platform_id]
         self._topics = Topics(platform_id)
         self._max_pwm = configuration.max_pwm
-        self._mqtt_client.select_platform(self._topics)
+        self._platform_client.select_platform(self._topics)
 
         # shown until the retained state/mode of the MOSP arrives (immediately after subscribing)
         self._mode_var.set("Manuell")
@@ -304,11 +336,11 @@ class GuiApp(tk.Tk):
     def _on_mode_selected(self, event: "tk.Event[ttk.Combobox]") -> None:
         mode_label = self._mode_var.get()
         self._update_controls_enabled()
-        self._mqtt_client.send_platform_mode(PLATFORM_MODES[mode_label])
+        self._platform_client.send_platform_mode(PLATFORM_MODES[mode_label])
 
     def _on_emergency_stop_toggle(self, active: bool) -> None:
         reason = "manual" if active else "manual_release"
-        self._mqtt_client.send_emergency_stop(reason=reason, active=active)
+        self._platform_client.send_emergency_stop(reason=reason, active=active)
 
     def _drain_queue(self) -> None:
         while True:
@@ -368,13 +400,13 @@ class GuiApp(tk.Tk):
 
             current = (pwm_left, pwm_right)
             if current != self._last_sent_pwm:
-                self._mqtt_client.send_motor(pwm_left, pwm_right)
+                self._platform_client.send_motor(pwm_left, pwm_right)
                 self._last_sent_pwm = current
 
         self._motor_job = self.after(MOTOR_SEND_INTERVAL_MS, self._motor_send_tick)
 
     def _heartbeat_tick(self) -> None:
-        self._mqtt_client.send_heartbeat()  # only sent if a MOSP is selected
+        self._platform_client.send_heartbeat()  # only sent if a MOSP is selected
         self._heartbeat_job = self.after(HEARTBEAT_INTERVAL_MS, self._heartbeat_tick)
 
     def _on_close(self) -> None:
@@ -382,9 +414,9 @@ class GuiApp(tk.Tk):
         self.after_cancel(self._motor_job)
         self.after_cancel(self._heartbeat_job)
         try:
-            self._mqtt_client.send_motor(0, 0)
-            self._mqtt_client.send_heartbeat(active=False)  # sign off: no emergency stop
-            self._mqtt_client.disconnect()
+            self._platform_client.send_motor(0, 0)
+            self._platform_client.send_heartbeat(active=False)  # sign off: no emergency stop
+            self._platform_client.disconnect()
         except Exception:
             self.logger.exception("Error while shutting down MQTT client")
         self.destroy()
