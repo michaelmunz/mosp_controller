@@ -37,6 +37,7 @@ and the GUI must be updated together, on the Raspberry Pi run `./setup_local.sh`
 - Installable package built with uv; the Raspberry Pi installs with pip from `requirements-pi.txt`
 - Python 3.11 or newer required (Pillow 13, which fixes security issues, needs it)
 - Safety messages (emergency stop, forward block, motor stops) are sent with MQTT QoS 1
+- `mosp-node` uses the broker at localhost if there is no `config_remote.ini` (on the Raspberry Pi)
 - No global configuration object anymore; the ultrasonic conversion (58 us/cm) is a constant,
   setting `tof_to_cm_scaling` removed
 - On Windows, `mosp-controller` no longer starts the broker; it checks that Mosquitto runs in

@@ -15,7 +15,8 @@ from mosp_controller.mqtt.mqtt_data import (
 from mosp_controller.nodes import NODES, ObstacleAvoidance, ObstacleDetector
 from mosp_controller.nodes.drive import DriveNode, limit_wheel_speeds, wheel_speeds
 from mosp_controller.nodes.platform_node import PlatformNode
-from mosp_controller.nodes.runner import create_nodes
+from mosp_controller.nodes import runner
+from mosp_controller.nodes.runner import broker_address, create_nodes
 from mosp_controller.topics import Topics
 
 MANUAL = AutonomousModeCommand.MANUAL_MODE
@@ -317,3 +318,28 @@ def test_drive_publishes_motor_commands(bus: InMemoryBus, topics: Topics):
 def test_drive_rejects_invalid_parameters(bus: InMemoryBus, topics: Topics):
     with pytest.raises(ValueError):
         DriveNode(bus, topics, wheel_diameter_mm=0, wheel_base_mm=200, max_pwm=100, max_wheel_rpm=60)
+
+
+# --- mosp-node: broker address -------------------------------------------------------------------------------
+
+
+def test_broker_from_given_config_file(tmp_path):
+    config_file = tmp_path / "broker.ini"
+    config_file.write_text("[MQTT]\nhost = 192.168.1.10\nport = 1884\n", encoding="utf-8")
+
+    assert broker_address(str(config_file)) == ("192.168.1.10", 1884)
+
+
+def test_broker_localhost_without_config_remote(tmp_path, monkeypatch: pytest.MonkeyPatch):
+    """On the Raspberry Pi there is no config_remote.ini: the broker runs locally."""
+    monkeypatch.setattr(runner.config, "REMOTE_CONFIG_FILE", str(tmp_path / "missing.ini"))
+
+    assert broker_address(None) == ("localhost", 1883)
+
+
+def test_broker_from_config_remote(tmp_path, monkeypatch: pytest.MonkeyPatch):
+    remote = tmp_path / "config_remote.ini"
+    remote.write_text("[MQTT]\nhost = 10.0.0.5\n", encoding="utf-8")
+    monkeypatch.setattr(runner.config, "REMOTE_CONFIG_FILE", str(remote))
+
+    assert broker_address(None) == ("10.0.0.5", 1883)
