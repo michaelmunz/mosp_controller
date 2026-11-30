@@ -19,12 +19,15 @@ Verbindungsüberwachung (Heartbeat)
   Plattform von selbst an. Danach muss sie in der GUI wieder freigegeben werden.
 
 Hindernisvermeidung
-: Im Modus „Hindernisvermeidung“ hält die Plattform vor Hindernissen näher als 20 cm an. Sie ersetzt
-  nicht die Aufmerksamkeit beim Fahren: Der Ultraschallsensor sieht nur nach vorne und erkennt nicht
-  jedes Hindernis.
+: Im Modus „Hindernisvermeidung“ sperrt die Plattform die Vorwärtsfahrt, sobald ein Hindernis näher
+  als 20 cm ist; fährt sie gerade vorwärts, hält sie an. Rückwärts und vom Hindernis weg kann sie
+  weiterfahren. Frei wird die Vorwärtsfahrt erst wieder, wenn der Sensor mindestens 25 cm misst -
+  kommen keine Messwerte mehr (z. B. weil der Sensor ausfällt), bleibt sie gesperrt. Die GUI zeigt
+  die Sperre unter „Hindernisse“ an. Die Hindernisvermeidung ersetzt nicht die Aufmerksamkeit beim
+  Fahren: Der Ultraschallsensor sieht nur nach vorne und erkennt nicht jedes Hindernis.
 
 Motoren beim Start aus
-: Startet der Controller auf dem Raspberry Pi (neu), setzt er zuerst beide Motoren auf 0.
+: Startet der Controller auf dem Raspberry Pi (neu), werden zuerst beide Motoren auf 0 gesetzt.
 
 ```{warning}
 Stürzt der Raspberry Pi während der Fahrt ab, kann die Software nicht mehr eingreifen. Dann hilft

@@ -133,13 +133,12 @@ def protocol_page() -> str:
         )
     lines += [
         "\n## Actuators (Raspberry Pi → microcontroller)\n\n",
-        "| Code | Name | Message | Received on | Stopped by emergency stop |\n|---|---|---|---|---|\n",
+        "| Code | Name | Message | Received on |\n|---|---|---|---|\n",
     ]
     for actuator in ACTUATORS:
-        stopped = "yes" if actuator.safe_command is not None else ""
         lines.append(
             f"| `0x{actuator.code:04X}` | {actuator.name} | {actuator.message_type.__name__} "
-            f"| `{topic_pattern(actuator.topic)}` | {stopped} |\n"
+            f"| `{topic_pattern(actuator.topic)}` |\n"
         )
     return "".join(lines)
 

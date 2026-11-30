@@ -10,6 +10,7 @@ from ..core.bus import MessageBus
 from ..core.node import Node
 from ..mqtt.mqtt_data import EmergencyStopCommand, EmergencyStopState, Heartbeat
 from ..topics import Topics
+from .motors import stop_motors
 
 
 class SafetyState(enum.Enum):
@@ -24,7 +25,7 @@ class SafetyNode(Node):
 
     Transitions::
 
-        RUNNING --(emergency stop request: GUI button, obstacle avoidance, ...)--> STOPPED
+        RUNNING --(emergency stop request: GUI button, CLI, ...)-------------------> STOPPED
         RUNNING --(heartbeat of an operator missing for heartbeat_timeout_s)-----> STOPPED
         STOPPED --(release request of an operator)-------------------------------> RUNNING
 
@@ -36,7 +37,10 @@ class SafetyNode(Node):
     heartbeats stop (WLAN lost, GUI crashed), the platform is stopped. An operator signs off with
     Heartbeat(active=False), then no stop is triggered.
 
-    The current state is published retained on state/emergency_stop; the serial bridge enforces it.
+    The current state is published retained on state/emergency_stop. When it changes to STOPPED,
+    the node sends PWM 0 to the motors itself; the MotorGuard of the serial bridge drops all other
+    motor commands while stopped. At start, the node sends PWM 0 retained, so the serial bridge stops
+    the motors whenever it (re)starts - e.g. after a crash of the Raspberry Pi while driving.
 
     Subscribes:
         cmd/platform/emergency_stop (EmergencyStopCommand): requests to stop or release
@@ -44,6 +48,7 @@ class SafetyNode(Node):
 
     Publishes:
         state/emergency_stop (EmergencyStopState): current state, retained
+        cmd/motor/left, cmd/motor/right (MotorCommand): PWM 0 when stopping; retained once at start
     """
 
     node_name = "safety"
@@ -79,6 +84,7 @@ class SafetyNode(Node):
         self.subscribe(self.topics.EMERGENCY_STOP, self.on_request, EmergencyStopCommand)
         self.subscribe(self.topics.HEARTBEAT, self.on_heartbeat, Heartbeat)
         self._publish_state()
+        stop_motors(self, retain=True)
         if self.check_interval_s > 0:
             self.every(self.check_interval_s, self.check_heartbeats)
 
@@ -120,7 +126,9 @@ class SafetyNode(Node):
         self.logger.warning(f"{self.state.value} -> {new_state.value} ({reason})")
         self.state = new_state
         self.reason = reason
-        self._publish_state()
+        self._publish_state()  # first the state: the guards of the bridge then drop other motor commands
+        if new_state == SafetyState.STOPPED:
+            stop_motors(self)
 
     def _publish_state(self) -> None:
         state = EmergencyStopState(

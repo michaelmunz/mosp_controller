@@ -5,7 +5,6 @@ import pytest
 from mosp_controller.core import InMemoryBus
 from mosp_controller.mqtt.mqtt_data import (
     AutonomousModeCommand,
-    EmergencyStopCommand,
     ObstacleData,
     PlatformKinematicCommand,
     PlatformModeState,
@@ -73,62 +72,130 @@ def test_detector_only_for_own_platform(bus: InMemoryBus, topics: Topics):
 # --- ObstacleAvoidance -----------------------------------------------------------------------------
 
 
-def emergency_stops(bus: InMemoryBus, topics: Topics):
-    return bus.messages(topics.EMERGENCY_STOP)
+def avoidance(bus: InMemoryBus, topics: Topics, threshold_mm: int = 200, hysteresis_mm: int = 50) -> ObstacleAvoidance:
+    node = ObstacleAvoidance(bus, topics, threshold_mm=threshold_mm, hysteresis_mm=hysteresis_mm)
+    node.start()
+    return node
+
+
+def blocked_states(bus: InMemoryBus, topics: Topics) -> list:
+    """The published states: True = forward blocked."""
+    return [state.blocked for state in bus.messages(topics.FORWARD_BLOCKED)]  # type: ignore[attr-defined]
+
+
+def obstacle(bus: InMemoryBus, topics: Topics, distance_mm: int) -> None:
+    bus.publish(topics.OBSTACLE, ObstacleData(distance_mm=distance_mm, sources=["ultrasonic"]))
+
+
+def test_avoidance_not_blocked_at_start(bus: InMemoryBus, topics: Topics):
+    avoidance(bus, topics)
+
+    assert blocked_states(bus, topics) == [False]
 
 
 def test_avoidance_disabled_until_mode_is_known(bus: InMemoryBus, topics: Topics):
-    ObstacleAvoidance(bus, topics).start()
+    avoidance(bus, topics)
 
-    bus.publish(topics.OBSTACLE, ObstacleData(distance_mm=50, sources=["ultrasonic"]))
+    obstacle(bus, topics, 50)
 
-    assert emergency_stops(bus, topics) == []
+    assert blocked_states(bus, topics) == [False]
 
 
-def test_avoidance_stops_in_avoid_mode(bus: InMemoryBus, topics: Topics):
-    ObstacleAvoidance(bus, topics).start()
+def test_avoidance_blocks_forward_in_avoid_mode(bus: InMemoryBus, topics: Topics):
+    avoidance(bus, topics)
     set_mode(bus, topics, AVOID)
 
-    bus.publish(topics.OBSTACLE, ObstacleData(distance_mm=150, sources=["ultrasonic"]))
-    bus.publish(topics.OBSTACLE, ObstacleData(distance_mm=250, sources=["ultrasonic"]))  # too far
+    obstacle(bus, topics, 250)  # too far
+    obstacle(bus, topics, 150)
+    obstacle(bus, topics, 140)  # still blocked: no new state
 
-    stops = emergency_stops(bus, topics)
-    assert len(stops) == 1
-    assert isinstance(stops[0], EmergencyStopCommand)
-    assert stops[0].active and stops[0].reason == "obstacle"
+    assert blocked_states(bus, topics) == [False, True]
+    assert bus.messages(topics.FORWARD_BLOCKED)[-1].distance_mm == 150  # type: ignore[attr-defined]
+    # stopped once when blocking: PWM 0 to both motors, twice
+    assert [m.pwm for m in bus.messages(topics.MOTOR_LEFT)] == [0, 0]  # type: ignore[attr-defined]
+    assert [m.pwm for m in bus.messages(topics.MOTOR_RIGHT)] == [0, 0]  # type: ignore[attr-defined]
 
 
-def test_avoidance_not_in_manual_mode(bus: InMemoryBus, topics: Topics):
-    ObstacleAvoidance(bus, topics).start()
+def test_avoidance_triggers_no_emergency_stop(bus: InMemoryBus, topics: Topics):
+    """Driving backwards must stay possible - so no (latching) emergency stop."""
+    avoidance(bus, topics)
     set_mode(bus, topics, AVOID)
+
+    obstacle(bus, topics, 50)
+
+    assert bus.messages(topics.EMERGENCY_STOP) == []
+
+
+def test_avoidance_released_by_clear_measurement(bus: InMemoryBus, topics: Topics):
+    """Released only when a measurement shows threshold + hysteresis (200 + 50 mm) or more."""
+    avoidance(bus, topics)
+    set_mode(bus, topics, AVOID)
+    obstacle(bus, topics, 150)
+
+    bus.publish(topics.ULTRASONIC, ultrasonic(210))  # above the threshold, but within the hysteresis
+    bus.publish(topics.ULTRASONIC, ultrasonic(249))
+    assert blocked_states(bus, topics) == [False, True]
+
+    bus.publish(topics.ULTRASONIC, ultrasonic(250))
+    assert blocked_states(bus, topics) == [False, True, False]
+
+
+def test_avoidance_release_is_relative_to_threshold(bus: InMemoryBus, topics: Topics):
+    avoidance(bus, topics, threshold_mm=300, hysteresis_mm=50)
+    set_mode(bus, topics, AVOID)
+    obstacle(bus, topics, 280)
+
+    bus.publish(topics.ULTRASONIC, ultrasonic(340))
+    assert blocked_states(bus, topics)[-1] is True
+
+    bus.publish(topics.ULTRASONIC, ultrasonic(350))
+    assert blocked_states(bus, topics)[-1] is False
+
+
+def test_avoidance_stays_blocked_without_measurements(bus: InMemoryBus, topics: Topics):
+    """If the sensor fails while an obstacle is close, driving forward stays blocked (fail-safe)."""
+    node = avoidance(bus, topics)
+    set_mode(bus, topics, AVOID)
+    obstacle(bus, topics, 150)
+
+    # no further measurements arrive
+
+    assert node.blocked
+    assert blocked_states(bus, topics) == [False, True]
+
+
+def test_avoidance_released_when_mode_changes(bus: InMemoryBus, topics: Topics):
+    avoidance(bus, topics)
+    set_mode(bus, topics, AVOID)
+    obstacle(bus, topics, 150)
+
     set_mode(bus, topics, MANUAL)
+    obstacle(bus, topics, 50)
 
-    bus.publish(topics.OBSTACLE, ObstacleData(distance_mm=50, sources=["ultrasonic"]))
-
-    assert emergency_stops(bus, topics) == []
+    assert blocked_states(bus, topics) == [False, True, False]
 
 
 def test_avoidance_started_later_gets_retained_mode(bus: InMemoryBus, topics: Topics):
     """The node may be started after the platform, e.g. on a PC: the retained mode is delivered."""
     set_mode(bus, topics, AVOID)
-    ObstacleAvoidance(bus, topics).start()
+    avoidance(bus, topics)
 
-    bus.publish(topics.OBSTACLE, ObstacleData(distance_mm=50, sources=["ultrasonic"]))
+    obstacle(bus, topics, 50)
 
-    assert len(emergency_stops(bus, topics)) == 1
+    assert blocked_states(bus, topics) == [False, True]
 
 
 def test_detector_and_avoidance_together(bus: InMemoryBus, topics: Topics):
-    """The chain ultrasonic -> obstacle -> emergency stop, as on the MOSP."""
-    for node in create_nodes(["obstacle_detector", "obstacle_avoidance"], bus, topics):
-        node.start()
+    """The chain ultrasonic -> obstacle -> forward blocked, as on the MOSP."""
+    ObstacleDetector(bus, topics).start()
+    avoidance(bus, topics)
     set_mode(bus, topics, AVOID)
 
-    bus.publish(topics.ULTRASONIC, ultrasonic(300))  # obstacle, but not close enough to stop
-    assert emergency_stops(bus, topics) == []
+    bus.publish(topics.ULTRASONIC, ultrasonic(300))  # obstacle, but not close enough
+    assert blocked_states(bus, topics) == [False]
 
     bus.publish(topics.ULTRASONIC, ultrasonic(120))
-    assert len(emergency_stops(bus, topics)) == 1
+    assert blocked_states(bus, topics) == [False, True]
 
 
 # --- registry ----------------------------------------------------------------------------------------
@@ -183,12 +250,12 @@ def test_platform_unsupported_mode_keeps_mode(bus: InMemoryBus, topics: Topics, 
 def test_platform_mode_enables_obstacle_avoidance(bus: InMemoryBus, topics: Topics):
     """Platform and obstacle avoidance only know each other via the topic state/mode."""
     PlatformNode(bus, topics).start()
-    ObstacleAvoidance(bus, topics).start()
+    avoidance(bus, topics)
 
     bus.publish(topics.PLATFORM_MODE, AutonomousModeCommand(timestamp=1, mode=AVOID))
     bus.publish(topics.OBSTACLE, ObstacleData(distance_mm=50, sources=["ultrasonic"]))
 
-    assert len(emergency_stops(bus, topics)) == 1
+    assert blocked_states(bus, topics)[-1] is True
 
 
 # --- DriveNode ---------------------------------------------------------------------------------------------

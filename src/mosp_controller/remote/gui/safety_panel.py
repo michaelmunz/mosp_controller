@@ -3,7 +3,7 @@ import tkinter as tk
 from tkinter import ttk
 import typing
 
-from mosp_controller.mqtt.mqtt_data import EmergencyStopState, ObstacleData
+from mosp_controller.mqtt.mqtt_data import EmergencyStopState, ForwardBlockedState, ObstacleData
 
 
 class EmergencyStopPanel(ttk.Frame):
@@ -13,7 +13,7 @@ class EmergencyStopPanel(ttk.Frame):
     ein erneuter Klick gibt ihn wieder frei (active=False). Ob gestoppt ist, entscheidet
     der Safety-Node; angezeigt wird sein Zustand (EmergencyStopState auf state/emergency_stop),
     nicht ein lokal mitgezählter. So wird auch ein Notstopp angezeigt, den jemand anderes
-    ausgelöst hat (z.B. die Hindernisvermeidung oder ein verlorener Heartbeat).
+    ausgelöst hat (z.B. ein verlorener Heartbeat oder eine andere GUI).
     """
 
     _COLORS_INACTIVE = {"background": "#888888", "foreground": "#cc3333"}
@@ -81,8 +81,18 @@ class ObstaclePanel(ttk.Frame):
         ).pack(side="left")
         ttk.Label(header, text="s)").pack(side="left")
 
+        # shown while the obstacle avoidance blocks driving forward
+        self._blocked_var = tk.StringVar(value="")
+        ttk.Label(self, textvariable=self._blocked_var, foreground="#cc3333").pack(anchor="w")
+
         self._listbox = tk.Listbox(self, height=5)
         self._listbox.pack(fill="both", expand=True)
+
+    def show_forward_blocked(self, state: ForwardBlockedState) -> None:
+        if state.blocked:
+            self._blocked_var.set(f"Vorwärtsfahrt gesperrt: Hindernis in {state.distance_mm} mm")
+        else:
+            self._blocked_var.set("")
 
     def add(self, data: ObstacleData) -> None:
         self._entries.append((time.monotonic(), data.distance_mm, list(data.sources)))

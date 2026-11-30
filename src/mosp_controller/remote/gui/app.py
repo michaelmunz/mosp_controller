@@ -12,6 +12,7 @@ from mosp_controller.mqtt.mqtt_data import (
     AutonomousModeCommand,
     EmergencyStopCommand,
     EmergencyStopState,
+    ForwardBlockedState,
     Heartbeat,
     IMUData,
     MOSPConfiguration,
@@ -118,6 +119,7 @@ class GuiControllerClient:
             topics.ULTRASONIC,
             topics.OBSTACLE,
             topics.EMERGENCY_STOP_STATE,
+            topics.FORWARD_BLOCKED,
             topics.MODE,
         ]
 
@@ -382,6 +384,12 @@ class GuiApp(tk.Tk):
                 self._slider_pad.stop()
         elif topic == topics.MODE and isinstance(data, PlatformModeState):
             self._show_mode(data.mode)
+        elif topic == topics.FORWARD_BLOCKED and isinstance(data, ForwardBlockedState):
+            self._obstacle_panel.show_forward_blocked(data)
+            if not data.blocked:
+                # send the current joystick position again: the platform drives on only if the
+                # joystick is still pushed forward (the GUI sends otherwise only on changes)
+                self._last_sent_pwm = None
 
     def _show_mode(self, mode: int) -> None:
         """Show the mode reported by the platform (it may have been changed by someone else)."""

@@ -8,6 +8,7 @@ import pytest
 from mosp_controller.core import InMemoryBus
 from mosp_controller.mqtt.mqtt_data import EmergencyStopCommand, EmergencyStopState, Heartbeat, MotorCommand
 from mosp_controller.nodes.safety import SafetyNode, SafetyState
+from mosp_controller.nodes.guards import MotorGuard
 from mosp_controller.nodes.serial_bridge import SerialBridge
 from mosp_controller.topics import Topics
 
@@ -203,7 +204,7 @@ class FakeSerial:
 def test_lost_heartbeat_stops_motors(safety: SafetyNode, bus: InMemoryBus, topics: Topics, clock: FakeClock):
     """The whole chain: GUI heartbeat lost -> safety stops -> bridge sets the motors to 0 and locks them."""
     serial = FakeSerial()
-    SerialBridge(bus, topics, serial).start()
+    SerialBridge(bus, topics, serial, guards=[MotorGuard()]).start()
     heartbeat(bus, topics)
     bus.publish(topics.MOTOR_LEFT, MotorCommand(timestamp=1, pwm=80))
     serial.written.clear()
@@ -213,3 +214,37 @@ def test_lost_heartbeat_stops_motors(safety: SafetyNode, bus: InMemoryBus, topic
     bus.publish(topics.MOTOR_LEFT, MotorCommand(timestamp=2, pwm=80))  # still sent by the GUI: locked
 
     assert [frame[2] for frame in serial.written] == [0, 0, 0, 0]  # both motors to 0, twice
+
+
+def motor_pwms(bus: InMemoryBus, topics: Topics) -> typing.List[int]:
+    return [m.pwm for m in bus.messages(topics.MOTOR_LEFT)] + [m.pwm for m in bus.messages(topics.MOTOR_RIGHT)]
+
+
+def test_sends_retained_stop_at_start(safety: SafetyNode, bus: InMemoryBus, topics: Topics):
+    """After a crash of the Raspberry Pi the motors may still run: the bridge gets the stop when it starts."""
+    assert motor_pwms(bus, topics) == [0, 0, 0, 0]
+
+    received = []  # a bridge that starts later gets the retained stop
+    bus.subscribe(topics.MOTOR_LEFT, lambda topic, message: received.append(message.pwm))
+    bus.subscribe(topics.MOTOR_RIGHT, lambda topic, message: received.append(message.pwm))
+    assert received == [0, 0]
+
+
+def test_stop_sends_motor_stops_after_state(safety: SafetyNode, bus: InMemoryBus, topics: Topics):
+    order = []
+    bus.subscribe(topics.EMERGENCY_STOP_STATE, lambda topic, message: order.append("state"))
+    bus.subscribe(topics.MOTOR_LEFT, lambda topic, message: order.append(message.pwm))
+
+    bus.publish(topics.EMERGENCY_STOP, EmergencyStopCommand(timestamp=1, reason="test"))
+
+    order = order[order.index("state", 1) :]  # the retained messages of the start come first
+    assert order == ["state", 0, 0]  # first the state, then the stop (twice)
+
+
+def test_release_sends_no_motor_commands(safety: SafetyNode, bus: InMemoryBus, topics: Topics):
+    bus.publish(topics.EMERGENCY_STOP, EmergencyStopCommand(timestamp=1, reason="test"))
+    count = len(motor_pwms(bus, topics))
+
+    bus.publish(topics.EMERGENCY_STOP, EmergencyStopCommand(timestamp=2, active=False, reason="release"))
+
+    assert len(motor_pwms(bus, topics)) == count

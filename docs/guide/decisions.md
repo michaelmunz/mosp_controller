@@ -23,13 +23,24 @@ both use the same versions; the CI checks that it is up to date.
 **Reasons:** every connection costs memory and a thread on the single core Pi Zero. Nodes can still
 run in separate processes or on a PC, as they only depend on the `MessageBus` protocol.
 
-## Latching emergency stop, decided by the safety node, enforced by the bridge
+## Latching emergency stop, decided by the safety node
 
 **Decision:** an emergency stop stays active until an operator releases it. Only the safety node
-decides; the serial bridge enforces its state.
+decides.
 **Reasons:** a stop that releases itself when the cause is gone (e.g. an obstacle moved) makes the
-platform start unexpectedly. Separating decision and enforcement keeps the bridge simple and puts
-the enforcement at the last software stage before the hardware.
+platform start unexpectedly.
+
+## Guards in the serial bridge only filter, the deciding node stops
+
+**Decision:** the serial bridge asks its guards (e.g. `MotorGuard`) before it writes a command and
+drops it if one of them does not allow it. Guards are configured by states (`state/emergency_stop`,
+`state/forward_blocked`) and never send commands. The node that decides a stop (safety node,
+obstacle avoidance) sends PWM 0 itself, after its state.
+**Reasons:** the bridge stays a translator and knows nothing about emergency stops or obstacles; new
+rules are new guard classes. The filter sits at the last software stage before the hardware, so no
+node can bypass it. Rejected alternatives: the bridge itself turning commands into stops (it had to
+know modes and states), and a separate node between the nodes and the bridge (one more hop, and
+nodes could still publish to the bridge directly).
 
 ## Heartbeat in addition to the MQTT last will
 
@@ -43,6 +54,16 @@ default of 60 s) - far too late for a driving platform.
 existed after connecting; other messages are dropped while not connected.
 **Reasons:** states must not get lost (e.g. the mode at start), but a motor command delivered
 seconds later would be dangerous.
+
+## Obstacle avoidance blocks only driving forward
+
+**Decision:** an obstacle does not trigger an emergency stop, it only blocks driving forward
+(`state/forward_blocked`, filtered by the `MotorGuard`). The block is released only by a
+measurement of at least threshold + hysteresis.
+**Reasons:** a latching emergency stop also blocked backing away from the obstacle, and released
+again it was triggered by the next measurement. Releasing after a time without obstacle reports
+would release the block if the sensor fails while an obstacle is close - releasing only on a clear
+measurement is fail-safe.
 
 ## Topics as plain strings
 

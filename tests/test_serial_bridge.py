@@ -7,8 +7,7 @@ import pytest
 
 from mosp_controller.core import InMemoryBus
 from mosp_controller.mqtt.mqtt_data import (
-    EmergencyStopCommand,
-    EmergencyStopState,
+    ControlCommand,
     IMUData,
     MotorCommand,
     PlatformFrequencyCommand,
@@ -16,8 +15,9 @@ from mosp_controller.mqtt.mqtt_data import (
     SensorData,
     UltrasonicData,
 )
+from mosp_controller.nodes.guards import CommandGuard
 from mosp_controller.nodes.serial_bridge import SerialBridge
-from mosp_controller.protocol import ACTUATORS, SENSORS, Sensor
+from mosp_controller.protocol import ACTUATORS, SENSORS, Actuator, Sensor
 from mosp_controller.topics import Topics
 
 
@@ -83,7 +83,6 @@ def serial() -> FakeSerial:
 def bridge(bus: InMemoryBus, topics: Topics, serial: FakeSerial) -> SerialBridge:
     node = SerialBridge(bus, topics, serial)
     node.start()
-    serial.written.clear()  # frames written at start, see test_motors_stopped_at_start
     return node
 
 
@@ -155,61 +154,7 @@ def test_command_of_wrong_type_is_ignored(bridge: SerialBridge, bus: InMemoryBus
     assert serial.written == []
 
 
-# --- emergency stop ---------------------------------------------------------------------------------------
-
-
-def written_pwm(serial: FakeSerial) -> typing.List[typing.Tuple[int, int]]:
-    """(code, pwm byte) of all written motor frames."""
-    return [(int.from_bytes(f[0:2], "little"), f[2]) for f in serial.written]
-
-
-def test_emergency_stop_stops_motors(bridge: SerialBridge, bus: InMemoryBus, topics: Topics, serial: FakeSerial):
-    bus.publish(topics.EMERGENCY_STOP_STATE, EmergencyStopState(timestamp=1, active=True, reason="test"))
-
-    # both motors to PWM 0, each sent twice
-    assert sorted(written_pwm(serial)) == [(0x0200, 0), (0x0200, 0), (0x0201, 0), (0x0201, 0)]
-    assert bridge.emergency_stop_active
-
-
-def test_motor_commands_ignored_during_emergency_stop(
-    bridge: SerialBridge, bus: InMemoryBus, topics: Topics, serial: FakeSerial
-):
-    bus.publish(topics.EMERGENCY_STOP_STATE, EmergencyStopState(timestamp=1, active=True, reason="test"))
-    serial.written.clear()
-
-    bus.publish(topics.MOTOR_LEFT, MotorCommand(timestamp=2, pwm=80))
-    assert serial.written == []
-
-    # actuators without safe state are not affected
-    bus.publish(topics.PLATFORM_FREQUENCY, PlatformFrequencyCommand(timestamp=2, frequency=40))
-    assert serial.written == [b"\x63\x00\x28\x00"]
-
-
-def test_emergency_stop_release(bridge: SerialBridge, bus: InMemoryBus, topics: Topics, serial: FakeSerial):
-    bus.publish(topics.EMERGENCY_STOP_STATE, EmergencyStopState(timestamp=1, active=True, reason="test"))
-    bus.publish(topics.EMERGENCY_STOP_STATE, EmergencyStopState(timestamp=2, active=False, reason="release"))
-    serial.written.clear()
-
-    bus.publish(topics.MOTOR_RIGHT, MotorCommand(timestamp=3, pwm=80))
-
-    assert written_pwm(serial) == [(0x0201, 80)]
-    assert not bridge.emergency_stop_active
-
-
-def test_motors_stopped_at_start(bus: InMemoryBus, topics: Topics, serial: FakeSerial):
-    """After a crash of the Raspberry Pi the motors may still run: the bridge stops them at start."""
-    SerialBridge(bus, topics, serial).start()
-
-    assert sorted(written_pwm(serial)) == [(0x0200, 0), (0x0200, 0), (0x0201, 0), (0x0201, 0)]
-
-
-def test_emergency_stop_requests_are_not_enforced_directly(
-    bridge: SerialBridge, bus: InMemoryBus, topics: Topics, serial: FakeSerial
-):
-    """The bridge follows only the state of the safety node, not the requests."""
-    bus.publish(topics.EMERGENCY_STOP, EmergencyStopCommand(timestamp=1, reason="test"))
-
-    assert serial.written == [] and not bridge.emergency_stop_active
+# --- motor frames ---------------------------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -226,3 +171,58 @@ def test_motor_frame_rejects_out_of_range_pwm():
     command = MotorCommand.model_construct(timestamp=1, pwm=200)  # model_construct: no validation
     with pytest.raises(ValueError):
         MotorCommand.to_bytes(command, code=0x0200)
+
+
+# --- guards -----------------------------------------------------------------------------------------------------
+
+
+class DropAbove(CommandGuard):
+    """Test guard: drops motor commands with a PWM above a limit."""
+
+    def __init__(self, limit: int):
+        self.limit = limit
+        self.started_with: typing.Optional[SerialBridge] = None
+
+    def start(self, bridge: SerialBridge) -> None:
+        self.started_with = bridge
+
+    def allows(self, actuator: Actuator, command: ControlCommand) -> bool:
+        return not isinstance(command, MotorCommand) or command.pwm <= self.limit
+
+
+def written_pwm(serial: FakeSerial) -> typing.List[typing.Tuple[int, int]]:
+    """(code, pwm byte) of all written motor frames."""
+    return [(int.from_bytes(f[0:2], "little"), f[2]) for f in serial.written]
+
+
+def test_nothing_written_at_start(bus: InMemoryBus, topics: Topics, serial: FakeSerial):
+    """The bridge only translates; the stop at start comes from the safety node (retained)."""
+    SerialBridge(bus, topics, serial).start()
+
+    assert serial.written == []
+
+
+def test_guards_are_started(bus: InMemoryBus, topics: Topics, serial: FakeSerial):
+    guard = DropAbove(50)
+    bridge = SerialBridge(bus, topics, serial, guards=[guard])
+    bridge.start()
+
+    assert guard.started_with is bridge
+
+
+def test_guard_drops_command(bus: InMemoryBus, topics: Topics, serial: FakeSerial):
+    SerialBridge(bus, topics, serial, guards=[DropAbove(50)]).start()
+
+    bus.publish(topics.MOTOR_LEFT, MotorCommand(timestamp=1, pwm=60))  # dropped
+    bus.publish(topics.MOTOR_LEFT, MotorCommand(timestamp=2, pwm=40))  # allowed
+
+    assert written_pwm(serial) == [(0x0200, 40)]
+
+
+def test_every_guard_must_allow(bus: InMemoryBus, topics: Topics, serial: FakeSerial):
+    SerialBridge(bus, topics, serial, guards=[DropAbove(50), DropAbove(30)]).start()
+
+    for pwm in (60, 40, 20):
+        bus.publish(topics.MOTOR_LEFT, MotorCommand(timestamp=1, pwm=pwm))
+
+    assert written_pwm(serial) == [(0x0200, 20)]  # 60 dropped by the first, 40 by the second guard

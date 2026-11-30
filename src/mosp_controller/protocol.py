@@ -15,7 +15,6 @@ COBS encoded, see serial_interface/.
 import dataclasses
 import typing
 
-from . import utils
 from .mqtt.mqtt_data import (
     ControlCommand,
     IMUData,
@@ -53,21 +52,12 @@ class Actuator:
         code: code of its frames in the serial protocol
         message_type: message class, encodes the frame with to_bytes(message, code)
         topic: name of the attribute in Topics with the topic the commands are received on
-        safe_command: for actuators that must stop on an emergency stop: creates the command that
-            brings the actuator into a safe state (e.g. motor PWM 0). While the emergency stop is
-            active, all other commands for this actuator are ignored. None: not affected by
-            emergency stops.
     """
 
     name: str
     code: int
     message_type: typing.Type[ControlCommand]
     topic: str
-    safe_command: typing.Optional[typing.Callable[[], ControlCommand]] = None
-
-
-def motor_stop() -> MotorCommand:
-    return MotorCommand(timestamp=utils.get_current_timestamp(), pwm=0)
 
 
 # fmt: off
@@ -82,9 +72,9 @@ SENSORS: typing.List[Sensor] = [
 ]
 
 ACTUATORS: typing.List[Actuator] = [
-    #        name                  code    message type              topic                 safe state
-    Actuator("motor_left",         0x0200, MotorCommand,             "MOTOR_LEFT",         motor_stop),
-    Actuator("motor_right",        0x0201, MotorCommand,             "MOTOR_RIGHT",        motor_stop),
+    #        name                  code    message type              topic
+    Actuator("motor_left",         0x0200, MotorCommand,             "MOTOR_LEFT"),
+    Actuator("motor_right",        0x0201, MotorCommand,             "MOTOR_RIGHT"),
     # the microcontroller sends sensor data only after the frequency was set
     Actuator("platform_frequency", 0x0063, PlatformFrequencyCommand, "PLATFORM_FREQUENCY"),
 ]

@@ -1,13 +1,13 @@
 """Node that connects the microcontroller (serial interface) with the message bus."""
 
-import threading
 import typing
 
 from ..core.bus import MessageBus
 from ..core.node import Node
-from ..mqtt.mqtt_data import ControlCommand, EmergencyStopState
+from ..mqtt.mqtt_data import ControlCommand
 from ..protocol import ACTUATORS, SENSORS, Actuator, Sensor
 from ..topics import Topics
+from .guards import CommandGuard
 
 
 class SerialPort(typing.Protocol):
@@ -30,16 +30,12 @@ class SerialBridge(Node):
     - frames of the SENSORS are decoded and published on their topic
     - commands for the ACTUATORS are encoded and sent to the microcontroller
 
-    Emergency stop: the bridge is the last software stage before the hardware, so it enforces
-    emergency stops. The safety node decides, the bridge follows its state on state/emergency_stop:
-    when it becomes active, every actuator with a safe_command (the motors) is brought into its safe
-    state, and further commands for it are ignored until the state is inactive again.
-    At start, the bridge also brings these actuators into their safe state: after a crash of the
-    Raspberry Pi, the microcontroller may still run the motors with the last PWM value.
+    Guards: before a command is written, the bridge asks all its guards (see guards.py). If one of
+    them does not allow the command, it is dropped - e.g. the MotorGuard drops motor commands during
+    an emergency stop. The bridge itself knows nothing about emergency stops or obstacles.
 
     Subscribes:
         cmd/... (ControlCommand): the topic of every entry of protocol.ACTUATORS
-        state/emergency_stop (EmergencyStopState): decided by the safety node
 
     Publishes:
         sensor/... (SensorData): the topic of every entry of protocol.SENSORS
@@ -52,20 +48,28 @@ class SerialBridge(Node):
         bus: MessageBus,
         topics: Topics,
         serial: SerialPort,
+        guards: typing.Sequence[CommandGuard] = (),
         sensors: typing.Sequence[Sensor] = SENSORS,
         actuators: typing.Sequence[Actuator] = ACTUATORS,
     ):
+        """
+        Args:
+            bus: message bus to communicate with other nodes
+            topics: topics of the platform this node belongs to
+            serial: serial interface to the microcontroller
+            guards: filters that decide which commands are written, e.g. [MotorGuard()]
+            sensors: table of the sensors, default: protocol.SENSORS
+            actuators: table of the actuators, default: protocol.ACTUATORS
+        """
         super().__init__(bus, topics)
         self.serial = serial
+        self.guards = list(guards)
         self.sensors = {sensor.code: sensor for sensor in sensors}
         self.actuators = list(actuators)
-        self.emergency_stop_active = False
-        # serial frames arrive in the serial thread, commands in the MQTT thread
-        self._lock = threading.Lock()
 
     def start(self) -> None:
-        with self._lock:
-            self._write_safe_commands()
+        for guard in self.guards:
+            guard.start(self)
         for code in self.sensors:
             self.serial.register_client(self, code)
         for actuator in self.actuators:
@@ -76,7 +80,6 @@ class SerialBridge(Node):
                 lambda command, actuator=actuator: self.on_command(actuator, command),
                 actuator.message_type,
             )
-        self.subscribe(self.topics.EMERGENCY_STOP_STATE, self.on_emergency_stop, EmergencyStopState)
 
     # --- microcontroller -> bus ---------------------------------------------------------------------
 
@@ -97,31 +100,10 @@ class SerialBridge(Node):
     # --- bus -> microcontroller -----------------------------------------------------------------------
 
     def on_command(self, actuator: Actuator, command: ControlCommand) -> None:
-        with self._lock:
-            if self.emergency_stop_active and actuator.safe_command is not None:
-                self.logger.warning(f"Emergency stop active, ignoring command for {actuator.name}")
+        for guard in self.guards:
+            if not guard.allows(actuator, command):
+                self.logger.warning(f"{type(guard).__name__} drops command for {actuator.name}: {command}")
                 return
-            self._write(actuator, command)
-
-    def on_emergency_stop(self, state: EmergencyStopState) -> None:
-        with self._lock:
-            if state.active:
-                self.logger.warning(f"Emergency stop ({state.reason})")
-                self._write_safe_commands()
-            elif self.emergency_stop_active:
-                self.logger.info(f"Emergency stop released ({state.reason})")
-            self.emergency_stop_active = state.active
-
-    def _write_safe_commands(self) -> None:
-        """Bring all actuators with a safe_command into their safe state (call with self._lock held)."""
-        for actuator in self.actuators:
-            if actuator.safe_command is not None:
-                # sent twice: a single lost frame must not leave a motor running
-                safe = actuator.safe_command()
-                self._write(actuator, safe)
-                self._write(actuator, safe)
-
-    def _write(self, actuator: Actuator, command: ControlCommand) -> None:
         frame = actuator.message_type.to_bytes(command, code=actuator.code)  # type: ignore[attr-defined]
         self.logger.debug(f"{actuator.name} -> serial: {command}")
         self.serial.encode_and_write(frame)

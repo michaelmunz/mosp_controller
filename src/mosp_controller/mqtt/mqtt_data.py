@@ -244,7 +244,7 @@ class MotorCommand(ControlCommand):
 class EmergencyStopCommand(ControlCommand):
     """Request to stop the platform immediately (active=True) or to release the stop (active=False).
 
-    Sent on cmd/platform/emergency_stop by the GUI, the obstacle avoidance, ... The safety node
+    Sent on cmd/platform/emergency_stop by the GUI, the CLI, ... The safety node
     decides and publishes the result as EmergencyStopState.
     """
 
@@ -255,7 +255,7 @@ class EmergencyStopCommand(ControlCommand):
 class EmergencyStopState(MQTTData):
     """Current emergency stop state, published retained by the safety node on state/emergency_stop.
 
-    The serial bridge enforces it (motors stopped and locked while active), the GUI shows it.
+    The MotorGuard of the serial bridge lets only PWM 0 pass while active, the GUI shows it.
 
     Attributes:
         active: True while the platform is stopped
@@ -265,6 +265,21 @@ class EmergencyStopState(MQTTData):
     timestamp: int
     active: bool
     reason: str
+
+
+class ForwardBlockedState(MQTTData):
+    """Whether driving forward is blocked by an obstacle, published retained by the obstacle avoidance
+    on state/forward_blocked. The MotorGuard of the serial bridge drops forward motor commands while
+    blocked, stopping and driving backwards are still possible.
+
+    Attributes:
+        blocked: True while an obstacle is closer than the threshold of the obstacle avoidance
+        distance_mm: distance of the obstacle that caused the block (0 if not blocked)
+    """
+
+    timestamp: int
+    blocked: bool
+    distance_mm: int = 0
 
 
 class Heartbeat(MQTTData):

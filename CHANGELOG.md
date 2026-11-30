@@ -18,7 +18,8 @@ and the GUI must be updated together, on the Raspberry Pi run `./setup_local.sh`
   can run on the Raspberry Pi or on a PC (`mosp-node`), configured in `[NODES] run`
 - Safety node: latching emergency stop, heartbeat watchdog of the operators (GUI, CLI), emergency
   stop button available in every mode
-- Table-driven serial bridge (`protocol.py`); motors are stopped at start
+- Table-driven serial bridge (`protocol.py`) with guards that filter commands (`MotorGuard`:
+  emergency stop, forward block); the safety node stops the motors at start
 - Topic schema `mosp/<platform_id>/{sensor,cmd,state,event}/...`, platform id per MOSP
   (`setup_local.sh`), several platforms can share one broker
 - GUI and CLI find the platforms on the broker and show them for selection, offline platforms are
@@ -29,6 +30,9 @@ and the GUI must be updated together, on the Raspberry Pi run `./setup_local.sh`
 
 ### Changed
 
+- Obstacle avoidance blocks only driving forward (`state/forward_blocked`) instead of triggering an
+  emergency stop, so the platform can back away; released when the ultrasonic sensor measures at
+  least threshold + hysteresis (250 mm); the GUI shows the block
 - Installable package built with uv; the Raspberry Pi installs with pip from `requirements-pi.txt`
 - Messages carry their type in the JSON field `type` (was `classname`)
 - Configuration files in `src/mosp_controller/cfg/`; the remote configuration contains only the
@@ -46,7 +50,6 @@ and the GUI must be updated together, on the Raspberry Pi run `./setup_local.sh`
 ### Known issues
 
 - The kinematics of the drive node (`cmd/platform/drive`) is not correct yet
-- The obstacle avoidance latches the emergency stop, so the platform cannot back away from an obstacle
 - The microcontroller does not stop the motors by itself if commands stop arriving
 
 [Unreleased]: https://github.com/michaelmunz/mosp_controller/commits/main

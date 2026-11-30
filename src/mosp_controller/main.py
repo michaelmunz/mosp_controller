@@ -20,6 +20,7 @@ from mosp_controller.core.mqtt_bus import MqttBus
 from mosp_controller.core.node import Node
 from mosp_controller.mqtt.mqtt_data import MOSPConfiguration
 from mosp_controller.nodes.drive import DriveNode
+from mosp_controller.nodes.guards import MotorGuard
 from mosp_controller.nodes.platform_node import PlatformNode
 from mosp_controller.nodes.runner import create_nodes
 from mosp_controller.nodes.safety import SafetyNode
@@ -115,7 +116,7 @@ def main(loglevel, config_filename: str = config.PLATFORM_CONFIG_FILE, start_bro
     )
     nodes: list[Node] = [
         SafetyNode(bus, topics),
-        SerialBridge(bus, topics, serial),
+        SerialBridge(bus, topics, serial, guards=[MotorGuard()]),
         PlatformNode(bus, topics, frequency_hz=120),
         DriveNode(bus, topics, cfg.wheel_diameter_mm, cfg.wheel_base_mm, cfg.max_pwm),
     ]

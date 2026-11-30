@@ -30,7 +30,7 @@ erlaubten Wert meldet die Plattform selbst (rechts neben der Auswahlliste angeze
 | Modus | Bedeutung |
 |---|---|
 | Manuell | Die Plattform fährt nur nach den Befehlen der GUI. |
-| Hindernisvermeidung | Zusätzlich hält die Plattform vor Hindernissen an (Ultraschall, unter 20 cm). |
+| Hindernisvermeidung | Zusätzlich ist die Vorwärtsfahrt gesperrt, solange ein Hindernis näher als 20 cm ist (Ultraschall). Rückwärts geht weiter; ab 25 cm Abstand ist vorwärts wieder frei. |
 | Vollautonom | Noch nicht verfügbar. |
 
 Angezeigt wird immer der Modus, den die Plattform tatsächlich hat - auch wenn ihn jemand anderes

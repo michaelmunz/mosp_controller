@@ -27,6 +27,7 @@ from .mqtt.mqtt_data import (
     DistanceData,
     EmergencyStopCommand,
     EmergencyStopState,
+    ForwardBlockedState,
     Heartbeat,
     IMUData,
     MOSPConfiguration,
@@ -102,6 +103,7 @@ class Topics:
         self.CONFIGURATION = self.state("configuration")
         self.MODE = self.state("mode")
         self.EMERGENCY_STOP_STATE = self.state("emergency_stop")
+        self.FORWARD_BLOCKED = self.state("forward_blocked")
         self.ONLINE = self.state("online")
 
         # events
@@ -138,8 +140,8 @@ TOPIC_TABLE = [
     ("WHEEL_RPM_RIGHT",       RotationData,              False, "Speed of the right wheel in rpm"),
     ("ULTRASONIC",            UltrasonicData,            False, "Distance measured by the ultrasonic sensor"),
     ("IR_DISTANCE",           DistanceData,              False, "Distance measured by the infrared sensor"),
-    ("MOTOR_LEFT",            MotorCommand,              False, "PWM of the left motor (-max_pwm .. max_pwm)"),
-    ("MOTOR_RIGHT",           MotorCommand,              False, "PWM of the right motor (-max_pwm .. max_pwm)"),
+    ("MOTOR_LEFT",            MotorCommand,              False, "PWM of the left motor (-max_pwm .. max_pwm); a retained 0 is sent by the safety node at start"),
+    ("MOTOR_RIGHT",           MotorCommand,              False, "PWM of the right motor (-max_pwm .. max_pwm); a retained 0 is sent by the safety node at start"),
     ("PLATFORM_FREQUENCY",    PlatformFrequencyCommand,  True,  "Frequency of the sensor data sent by the microcontroller"),
     ("PLATFORM_MODE",         AutonomousModeCommand,     False, "Request to change the mode"),
     ("PLATFORM_DRIVE",        PlatformKinematicCommand,  False, "Driving command: velocity and angular velocity"),
@@ -148,6 +150,7 @@ TOPIC_TABLE = [
     ("CONFIGURATION",         MOSPConfiguration,         True,  "Configuration of the platform: id, max PWM, sensors, nodes"),
     ("MODE",                  PlatformModeState,         True,  "Current mode of the platform"),
     ("EMERGENCY_STOP_STATE",  EmergencyStopState,        True,  "Whether the platform is stopped, published by the safety node"),
+    ("FORWARD_BLOCKED",       ForwardBlockedState,       True,  "Whether driving forward is blocked by an obstacle (obstacle avoidance)"),
     ("ONLINE",                OnlineState,               True,  "Whether the controller runs (offline: last will of its MQTT connection)"),
     ("OBSTACLE",              ObstacleData,              False, "Obstacle closer than the detection threshold"),
 ]

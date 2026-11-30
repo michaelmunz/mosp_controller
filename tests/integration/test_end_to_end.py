@@ -30,6 +30,7 @@ from mosp_controller.mqtt.mqtt_data import (
     AutonomousModeCommand,
     EmergencyStopCommand,
     EmergencyStopState,
+    ForwardBlockedState,
     Heartbeat,
     MOSPConfiguration,
     MQTTData,
@@ -96,7 +97,7 @@ class Controller:
         return wait_until(lambda: self.log_contains(text), timeout)
 
     def wrote_pwm(self, pwm: int, motor: str = "motor_(left|right)") -> bool:
-        """True if the serial bridge wrote a motor command with this PWM (see SerialBridge._write)."""
+        """True if the serial bridge wrote a motor command with this PWM (see SerialBridge.on_command)."""
         pattern = re.compile(rf"{motor} -> serial: .*\bpwm={pwm}(?!\d)")
         with self._lock:
             return any(pattern.search(line) for line in self.lines)
@@ -349,9 +350,10 @@ def test_platform_publishes_mode(controller: Controller, gui_client, platform_id
     assert state.mode == AutonomousModeCommand.MANUAL_MODE
 
 
-def test_nodes_on_platform_stop_in_front_of_obstacle(controller: Controller, gui_client, platform_id: str):
+def test_nodes_on_platform_block_forward_in_front_of_obstacle(controller: Controller, gui_client, platform_id: str):
     """Distributed chain: GUI sets mode -> platform publishes state/mode -> obstacle_avoidance (a node
-    on the controller) is enabled; ultrasonic -> obstacle_detector -> obstacle -> emergency stop."""
+    on the controller) is enabled; ultrasonic -> obstacle_detector -> obstacle -> forward blocked ->
+    the avoidance stops the motors; driving backwards works; a clear measurement releases."""
     client, data_queue = gui_client
     topics = Topics(platform_id)
     client.select_platform(topics)
@@ -367,17 +369,29 @@ def test_nodes_on_platform_stop_in_front_of_obstacle(controller: Controller, gui
     assert state is not None, "platform did not report the mode 'avoid obstacles'"
 
     try:
+        client.send_motor(41, 41)  # driving forward
+        assert controller.wait_for_pwm(41, "motor_left")
+
         # sensor data as it would come from the bridge (there is no serial interface here)
         client.publish(topics.ULTRASONIC, ultrasonic(150))
 
-        # the safety node decides and publishes the state; the bridge sets the motors to 0
-        stop = wait_for_message(data_queue, lambda topic, data: isinstance(data, EmergencyStopState) and data.active)
-        assert isinstance(stop, EmergencyStopState), "no emergency stop:\n" + controller.output()[-3000:]
-        assert stop.reason == "obstacle"
-        assert controller.wait_for_pwm(0, "motor_left")
+        blocked = wait_for_message(
+            data_queue, lambda topic, data: isinstance(data, ForwardBlockedState) and data.blocked
+        )
+        assert isinstance(blocked, ForwardBlockedState), "forward not blocked:\n" + controller.output()[-3000:]
+        assert controller.wait_for_pwm(0, "motor_left"), "motor driving forward was not stopped"
+
+        client.send_motor(-42, -42)  # backing away is allowed
+        assert controller.wait_for_pwm(-42, "motor_left")
+
+        client.publish(topics.ULTRASONIC, ultrasonic(300))  # way clear (>= 200 + 50 mm)
+        released = wait_for_message(
+            data_queue, lambda topic, data: isinstance(data, ForwardBlockedState) and not data.blocked
+        )
+        assert isinstance(released, ForwardBlockedState), "forward block not released"
     finally:
         # leave the MOSP usable for other tests
-        client.send_emergency_stop("manual_release", active=False)
+        client.send_motor(0, 0)
         client.send_platform_mode(AutonomousModeCommand.MANUAL_MODE)
         time.sleep(0.5)
 
@@ -450,7 +464,7 @@ def test_controller_reports_online(controller: Controller, gui_client, platform_
 
 def test_lost_heartbeat_stops_platform(controller: Controller, gui_client, platform_id: str):
     """Dead man's switch: an operator sends heartbeats, then they stop (WLAN lost, GUI crashed) ->
-    the safety node stops the platform and the bridge sets the motors to 0."""
+    the safety node stops the platform and sets the motors to 0."""
     client, data_queue = gui_client
     topics = Topics(platform_id)
     client.select_platform(topics)

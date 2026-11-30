@@ -60,5 +60,6 @@ The current codes are listed in the [serial protocol reference](../generated/pro
 ## A new actuator
 
 Works the same way with a message class derived from `ControlCommand` with
-`to_bytes(command, code)` and a line in `ACTUATORS`. An actuator with a `safe_command` (like the
-motors) is brought into its safe state and locked by an emergency stop.
+`to_bytes(command, code)` and a line in `ACTUATORS`. If commands for the new actuator must be
+blocked in certain states (e.g. during an emergency stop), add a guard, see
+[Writing a guard](writing_a_guard.md).

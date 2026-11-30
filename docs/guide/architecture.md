@@ -74,19 +74,20 @@ sequenceDiagram
     SB->>GUI: sensor/wheel_rpm/left RotationData
 ```
 
-Stopping in front of an obstacle (mode "avoid obstacles"):
+Blocking forward motion in front of an obstacle (mode "avoid obstacles"):
 
 ```mermaid
 sequenceDiagram
     participant SB as serial_bridge
     participant OD as obstacle_detector
     participant OA as obstacle_avoidance
-    participant SA as safety
     SB->>OD: sensor/ultrasonic UltrasonicData(150 mm)
     OD->>OA: event/obstacle ObstacleData(150 mm)
-    OA->>SA: cmd/platform/emergency_stop (request)
-    SA->>SB: state/emergency_stop active
-    Note over SB: motors to 0, motor commands locked
+    OA->>SB: state/forward_blocked blocked
+    OA->>SB: cmd/motor/left, cmd/motor/right PWM 0
+    Note over SB: MotorGuard drops forward commands, stop and backward pass
+    SB->>OA: sensor/ultrasonic UltrasonicData(300 mm)
+    OA->>SB: state/forward_blocked released (distance >= threshold + hysteresis)
 ```
 
 ## Design patterns used
@@ -98,5 +99,6 @@ sequenceDiagram
 | Strategy / test double | `MqttBus` and `InMemoryBus` implement the same protocol |
 | Registry | message classes register themselves (`MQTTData`), `NODES` |
 | Table-driven design | serial protocol tables in `protocol.py` |
+| Filter chain | guards of the serial bridge (`guards.py`) |
 | State machine | emergency stop in the `safety` node |
 | Template method | `Node.start()` implemented by every node |

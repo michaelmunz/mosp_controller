@@ -33,6 +33,7 @@ guide/architecture
 guide/safety
 guide/writing_a_node
 guide/adding_a_sensor
+guide/writing_a_guard
 guide/testing
 guide/development
 guide/decisions
