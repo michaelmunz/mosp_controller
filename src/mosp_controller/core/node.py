@@ -95,10 +95,15 @@ class Node(abc.ABC):
     ) -> None:
         """Call handler(message) for every message of message_type on topics matching topic_filter.
 
-        message_type: default: the type declared for the topic (e.g. IMUData for topics.IMU), so it
-            does not need to be repeated. For topic filters with wildcards: MQTTData (all messages).
         Messages of other types on the same topic are ignored, so the handler can rely on the type
         (a client written in another language could send anything).
+
+        Args:
+            topic_filter: a topic, e.g. ``self.topics.ULTRASONIC``, or a filter with wildcards
+            handler: called with every received message
+            message_type: default: the type declared for the topic (e.g. IMUData for topics.IMU),
+                so it does not need to be repeated. For topic filters with wildcards: MQTTData
+                (all messages).
         """
         if message_type is None:
             message_type = topic_filter.spec.message_type if isinstance(topic_filter, Topic) else MQTTData  # type: ignore[assignment]

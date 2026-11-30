@@ -15,15 +15,24 @@ class PlatformNode(Node):
     The mode is published retained on state/mode. Nodes depending on it (e.g. obstacle avoidance)
     and the GUI subscribe to it - the platform does not need to know them.
 
-    Subscribes:  cmd/platform/mode       AutonomousModeCommand
-    Publishes:   state/mode              PlatformModeState (retained)
-                 cmd/platform/frequency  PlatformFrequencyCommand (retained, once at start)
+    Subscribes:
+        cmd/platform/mode (AutonomousModeCommand): requests to change the mode
+
+    Publishes:
+        state/mode (PlatformModeState): current mode, retained
+        cmd/platform/frequency (PlatformFrequencyCommand): sensor frequency, retained, once at start
     """
 
     node_name = "platform"
 
     def __init__(self, bus: MessageBus, topics: Topics, frequency_hz: int = 120, name: str | None = None):
-        """frequency_hz: frequency of the sensor data sent by the microcontroller."""
+        """
+        Args:
+            bus: message bus to communicate with other nodes
+            topics: topics of the platform this node belongs to
+            frequency_hz: frequency of the sensor data sent by the microcontroller
+            name: name of this node instance, default: node_name of the class
+        """
         super().__init__(bus, topics, name)
         self.frequency_hz = frequency_hz
         self.mode = AutonomousModeCommand.MANUAL_MODE

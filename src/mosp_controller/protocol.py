@@ -25,9 +25,10 @@ from .topics import Topics, TopicSpec
 class Sensor:
     """A sensor of the microcontroller.
 
-    name:   name of the sensor, e.g. "imu"
-    code:   code of its frames in the serial protocol
-    topic:  declaration of the topic the data is published on, e.g. Topics.IMU. Its message type
+    Attributes:
+        name: name of the sensor, e.g. "imu"
+        code: code of its frames in the serial protocol
+        topic: declaration of the topic the data is published on, e.g. Topics.IMU. Its message type
             decodes the frame with from_bytes().
     """
 
@@ -44,13 +45,15 @@ class Sensor:
 class Actuator:
     """An actuator of the microcontroller (or a setting of it, e.g. the platform frequency).
 
-    name:         name of the actuator, e.g. "motor_left"
-    code:         code of its frames in the serial protocol
-    topic:        declaration of the topic the commands are received on, e.g. Topics.MOTOR_LEFT.
-                  Its message type encodes the frame with to_bytes(message, code).
-    safe_command: for actuators that must stop on an emergency stop: creates the command that brings
-                  the actuator into a safe state (e.g. motor PWM 0). While the emergency stop is active,
-                  all other commands for this actuator are ignored. None: not affected by emergency stops.
+    Attributes:
+        name: name of the actuator, e.g. "motor_left"
+        code: code of its frames in the serial protocol
+        topic: declaration of the topic the commands are received on, e.g. Topics.MOTOR_LEFT.
+            Its message type encodes the frame with to_bytes(message, code).
+        safe_command: for actuators that must stop on an emergency stop: creates the command that
+            brings the actuator into a safe state (e.g. motor PWM 0). While the emergency stop is
+            active, all other commands for this actuator are ignored. None: not affected by
+            emergency stops.
     """
 
     name: str

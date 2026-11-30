@@ -11,15 +11,24 @@ class ObstacleAvoidance(Node):
     """Triggers an emergency stop for obstacles closer than a threshold - only in the mode
     "avoid obstacles" of the platform.
 
-    Subscribes:  state/mode                  PlatformModeState (retained, published by the platform)
-                 event/obstacle              ObstacleData
-    Publishes:   cmd/platform/emergency_stop EmergencyStopCommand
+    Subscribes:
+        state/mode (PlatformModeState): retained, published by the platform
+        event/obstacle (ObstacleData): detected obstacles
+
+    Publishes:
+        cmd/platform/emergency_stop (EmergencyStopCommand): request to stop the platform
     """
 
     node_name = "obstacle_avoidance"
 
     def __init__(self, bus: MessageBus, topics: Topics, threshold_mm: int = 200, name: str | None = None):
-        """threshold_mm: obstacles closer than this trigger an emergency stop."""
+        """
+        Args:
+            bus: message bus to communicate with other nodes
+            topics: topics of the platform this node belongs to
+            threshold_mm: obstacles closer than this trigger an emergency stop
+            name: name of this node instance, default: node_name of the class
+        """
         super().__init__(bus, topics, name)
         self.threshold_mm = threshold_mm
         self.enabled = False  # until the platform reports the mode "avoid obstacles"

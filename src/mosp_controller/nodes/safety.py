@@ -22,7 +22,7 @@ class SafetyState(enum.Enum):
 class SafetyNode(Node):
     """State machine of the emergency stop, the only node that decides whether the platform may drive.
 
-    Transitions:
+    Transitions::
 
         RUNNING --(emergency stop request: GUI button, obstacle avoidance, ...)--> STOPPED
         RUNNING --(heartbeat of an operator missing for heartbeat_timeout_s)-----> STOPPED
@@ -38,9 +38,12 @@ class SafetyNode(Node):
 
     The current state is published retained on state/emergency_stop; the serial bridge enforces it.
 
-    Subscribes:  cmd/platform/emergency_stop  EmergencyStopCommand (requests)
-                 cmd/platform/heartbeat       Heartbeat
-    Publishes:   state/emergency_stop         EmergencyStopState (retained)
+    Subscribes:
+        cmd/platform/emergency_stop (EmergencyStopCommand): requests to stop or release
+        cmd/platform/heartbeat (Heartbeat): signs of life of the operators
+
+    Publishes:
+        state/emergency_stop (EmergencyStopState): current state, retained
     """
 
     node_name = "safety"

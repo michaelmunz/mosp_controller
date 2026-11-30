@@ -98,11 +98,24 @@ class MQTTData(BaseModel):
 
 
 class SensorData(MQTTData):
+    """Base class of all sensor data received from the microcontroller.
+
+    Attributes:
+        timestamp: time of the measurement in ms, from the clock of the microcontroller
+        code: code of the sensor in the serial protocol, see protocol.SENSORS
+    """
+
     timestamp: int
     code: int
 
 
 class ControlCommand(MQTTData):
+    """Base class of all commands, i.e. requests to a component.
+
+    Attributes:
+        timestamp: time the command was created in ms since 1970 (utils.get_current_timestamp())
+    """
+
     timestamp: int
 
 
@@ -130,6 +143,15 @@ class MOSPConfiguration(MQTTData):
 
 
 class PlatformFrequencyCommand(ControlCommand):
+    """Sets the frequency of the sensor data sent by the microcontroller.
+
+    The microcontroller sends sensor data only after the frequency was set; the platform node
+    sends it once at start.
+
+    Attributes:
+        frequency: frequency in Hz
+    """
+
     frequency: int  # in Hz
 
     @staticmethod
@@ -157,11 +179,12 @@ class PlatformKinematicCommand(ControlCommand):
 
 
 class AutonomousModeCommand(ControlCommand):
-    """Command to set the autonomous mode of the platform.
-    It contains the mode, which will be processed by the platform actor.
+    """Request to change the mode of the platform, processed by the platform node.
+
+    The resulting mode is published by the platform node as PlatformModeState.
 
     Attributes:
-        mode: The autonomous mode of the platform. 0 = manual, 1 = autonomous.
+        mode: MANUAL_MODE (0), FULL_AUTONOMOUS_MODE (1, not supported yet) or AVOID_OBSTACLES_MODE (2)
     """
 
     MANUAL_MODE: ClassVar[int] = 0
@@ -186,6 +209,12 @@ class PlatformModeState(MQTTData):
 
 
 class MotorCommand(ControlCommand):
+    """Sets the PWM of one motor (cmd/motor/left or cmd/motor/right).
+
+    Attributes:
+        pwm: -max_pwm .. max_pwm; the sign is the direction of rotation, 0 stops the motor
+    """
+
     pwm: int  # PWM value
 
     @staticmethod
@@ -262,6 +291,12 @@ class OnlineState(MQTTData):
 # each packet has the following structure:
 # [code (2 bytes)] [timestamp (4 bytes)] [data (variable length)] [checksum (1 byte)] [0x00 (1 byte)]
 class DistanceData(SensorData):
+    """Distance measured by the infrared distance sensor.
+
+    Attributes:
+        distance_mm: distance in mm
+    """
+
     distance_mm: int
 
     @staticmethod
@@ -273,6 +308,12 @@ class DistanceData(SensorData):
 
 
 class RotationData(SensorData):
+    """Speed of a wheel, measured by the microcontroller.
+
+    Attributes:
+        rpm: revolutions per minute (no direction)
+    """
+
     rpm: int
 
     @staticmethod
@@ -284,6 +325,14 @@ class RotationData(SensorData):
 
 
 class IMUData(SensorData):
+    """Acceleration measured by the inertial measurement unit (IMU).
+
+    Attributes:
+        ax: acceleration in x direction, raw value of the sensor
+        ay: acceleration in y direction, raw value of the sensor
+        az: acceleration in z direction, raw value of the sensor
+    """
+
     ax: int
     ay: int
     az: int
@@ -300,6 +349,13 @@ class IMUData(SensorData):
 
 
 class UltrasonicData(SensorData):
+    """Distance measured by the ultrasonic sensor.
+
+    Attributes:
+        tof_us: time of flight of the ultrasonic signal (there and back) in us
+        dist_mm: distance in mm, calculated from tof_us
+    """
+
     tof_us: int
     dist_mm: int  # distance in mm, calculated from tof_us
 

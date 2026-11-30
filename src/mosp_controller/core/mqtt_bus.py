@@ -31,10 +31,16 @@ class MqttBus:
     ):
         """Only creates the bus - the connection is established by connect().
 
-        client_id must be unique on the broker: two clients with the same id disconnect each other.
-        online_topic: if given, OnlineState(online=True) is published there (retained) after connecting,
-            and OnlineState(online=False) when disconnecting. online=False is also registered as last
-            will, so the broker publishes it when the connection breaks off (crash, power or WLAN loss).
+        Args:
+            host: host name or IP address of the MQTT broker
+            port: port of the MQTT broker, usually 1883
+            client_id: id of the connection; must be unique on the broker, two clients with the same
+                id disconnect each other
+            keepalive: seconds between pings to the broker
+            online_topic: if given, OnlineState(online=True) is published there (retained) after
+                connecting, and OnlineState(online=False) when disconnecting. online=False is also
+                registered as last will, so the broker publishes it when the connection breaks off
+                (crash, power or WLAN loss).
         """
         self.host = host
         self.port = port

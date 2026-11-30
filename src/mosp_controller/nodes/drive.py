@@ -10,8 +10,12 @@ from ..topics import Topics
 class DriveNode(Node):
     """Kinematics of the two-wheel differential drive: PlatformKinematicCommand -> MotorCommands.
 
-    Subscribes:  cmd/platform/drive      PlatformKinematicCommand
-    Publishes:   cmd/motor/left, right   MotorCommand
+    Subscribes:
+        cmd/platform/drive (PlatformKinematicCommand): velocity and angular velocity
+
+    Publishes:
+        cmd/motor/left (MotorCommand): PWM of the left motor
+        cmd/motor/right (MotorCommand): PWM of the right motor
     """
 
     node_name = "drive"

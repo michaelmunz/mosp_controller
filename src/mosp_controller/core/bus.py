@@ -4,9 +4,9 @@ A node never talks to another node directly. It publishes messages on topics and
 topics, the bus delivers the messages (publish/subscribe pattern). Which bus is used is decided by
 whoever creates the nodes (dependency injection):
 
-    MqttBus       messages go via an MQTT broker, so nodes can run in different processes and on
-                  different computers (Raspberry Pi, PC)
-    InMemoryBus   messages are delivered directly within one process, without broker - for tests
+- ``MqttBus``: messages go via an MQTT broker, so nodes can run in different processes and on
+  different computers (Raspberry Pi, PC)
+- ``InMemoryBus``: messages are delivered directly within one process, without broker - for tests
 
 Both implement the protocol MessageBus, so a node works with either of them unchanged.
 """

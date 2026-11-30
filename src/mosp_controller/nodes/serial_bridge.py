@@ -26,8 +26,9 @@ class SerialBridge(Node):
     """Translates between the serial protocol of the microcontroller and messages on the bus.
 
     The bridge only translates, as defined by the tables in protocol.py:
-      - frames of the SENSORS are decoded and published on their topic
-      - commands for the ACTUATORS are encoded and sent to the microcontroller
+
+    - frames of the SENSORS are decoded and published on their topic
+    - commands for the ACTUATORS are encoded and sent to the microcontroller
 
     Emergency stop: the bridge is the last software stage before the hardware, so it enforces
     emergency stops. The safety node decides, the bridge follows its state on state/emergency_stop:
@@ -36,8 +37,12 @@ class SerialBridge(Node):
     At start, the bridge also brings these actuators into their safe state: after a crash of the
     Raspberry Pi, the microcontroller may still run the motors with the last PWM value.
 
-    Subscribes:  topics of the ACTUATORS, state/emergency_stop
-    Publishes:   topics of the SENSORS
+    Subscribes:
+        cmd/... (ControlCommand): the topic of every entry of protocol.ACTUATORS
+        state/emergency_stop (EmergencyStopState): decided by the safety node
+
+    Publishes:
+        sensor/... (SensorData): the topic of every entry of protocol.SENSORS
     """
 
     node_name = "serial_bridge"
