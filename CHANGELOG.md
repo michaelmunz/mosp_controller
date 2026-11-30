@@ -34,6 +34,7 @@ and the GUI must be updated together, on the Raspberry Pi run `./setup_local.sh`
   emergency stop, so the platform can back away; released when the ultrasonic sensor measures at
   least threshold + hysteresis (250 mm); the GUI shows the block
 - Installable package built with uv; the Raspberry Pi installs with pip from `requirements-pi.txt`
+- Python 3.11 or newer required (Pillow 13, which fixes security issues, needs it)
 - Messages carry their type in the JSON field `type` (was `classname`)
 - Configuration files in `src/mosp_controller/cfg/`; the remote configuration contains only the
   MQTT connection

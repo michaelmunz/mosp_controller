@@ -13,6 +13,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+# the jobs only read the code (least privilege for the GITHUB_TOKEN)
+permissions:
+  contents: read
+
 # cancel a running workflow if a newer commit is pushed to the same branch
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
