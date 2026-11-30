@@ -1,0 +1,57 @@
+# Decisions
+
+Short records of important decisions and their reasons (architecture decision records).
+
+## MQTT instead of ROS 2
+
+**Decision:** the components communicate via MQTT.
+**Reasons:** ROS 2 is too heavy for a Raspberry Pi Zero W and has a steep learning curve for
+students from the first semester. MQTT is simple, available for every language, and tools like
+MQTT Explorer show all messages without writing code. The node architecture gives the same benefit
+that matters here: components can run on the platform or on a PC.
+
+## pip on the Raspberry Pi, uv on the PC
+
+**Decision:** the Raspberry Pi installs the dependencies with pip from `requirements-pi.txt`.
+**Reasons:** the Pi Zero W has an armv6 processor. Prebuilt packages (e.g. `pydantic-core`) exist
+only on piwheels.org, which uv does not use. `requirements-pi.txt` is exported from `uv.lock`, so
+both use the same versions; the CI checks that it is up to date.
+
+## One process, one MQTT connection on the Raspberry Pi
+
+**Decision:** all nodes of the controller share one `MqttBus`.
+**Reasons:** every connection costs memory and a thread on the single core Pi Zero. Nodes can still
+run in separate processes or on a PC, as they only depend on the `MessageBus` protocol.
+
+## Latching emergency stop, decided by the safety node, enforced by the bridge
+
+**Decision:** an emergency stop stays active until an operator releases it. Only the safety node
+decides; the serial bridge enforces its state.
+**Reasons:** a stop that releases itself when the cause is gone (e.g. an obstacle moved) makes the
+platform start unexpectedly. Separating decision and enforcement keeps the bridge simple and puts
+the enforcement at the last software stage before the hardware.
+
+## Heartbeat in addition to the MQTT last will
+
+**Decision:** operators send a heartbeat every 200 ms; the platform stops after 1 s without.
+**Reasons:** the broker detects a lost WLAN only after 1.5 x keepalive (up to 90 s with the
+default of 60 s) - far too late for a driving platform.
+
+## Retained messages are kept while offline, commands are dropped
+
+**Decision:** the `MqttBus` sends retained messages (states) published before the connection
+existed after connecting; other messages are dropped while not connected.
+**Reasons:** states must not get lost (e.g. the mode at start), but a motor command delivered
+seconds later would be dangerous.
+
+## Typed topic declarations
+
+**Decision:** every topic is declared once in `Topics` with its message type.
+**Reasons:** one place for the contract between platform, nodes and GUI; the bus checks the types,
+nodes do not repeat them, and the reference documentation is generated from the declarations.
+
+## Sphinx for the documentation
+
+**Decision:** Sphinx with Markdown (MyST), generated reference pages, published on GitHub Pages.
+**Reasons:** Sphinx is the de facto standard for Python documentation; Markdown is known from the
+README; generating the reference from the code keeps it up to date.

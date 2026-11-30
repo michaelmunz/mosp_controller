@@ -1,4 +1,4 @@
-"""Runs the checks of the CI (.github/workflows/ci.yml) locally. Run it before pushing.
+"""Runs the checks of the CI (.github/workflows/ci.yml and docs.yml) locally. Run it before pushing.
 
     uv run python scripts/check.py           all checks, integration tests with a temporary
                                              Mosquitto broker in Docker (if Docker is running)
@@ -121,6 +121,24 @@ def main() -> int:
         )
         step("uv lock --check (uv.lock matches pyproject.toml)", ["uv", "lock", "--check"])
         check_requirements_pi()
+        step(
+            "documentation (Sphinx, warnings are errors)",
+            [
+                "uv",
+                "run",
+                "--locked",
+                "--group",
+                "docs",
+                "sphinx-build",
+                "-W",
+                "--keep-going",
+                "-q",
+                "-b",
+                "html",
+                "docs",
+                "docs/_build/html",
+            ],
+        )
 
         env = dict(os.environ)
         env.pop("MOSP_TEST_BROKER", None)

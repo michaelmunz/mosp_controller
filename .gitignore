@@ -7,3 +7,7 @@ mosquitto/data/mosquitto.db
 src/mosp_controller/cfg/config_remote.ini
 # local settings of the Raspberry Pi (platform_id), written by setup_local.sh
 src/mosp_controller/cfg/config_local.ini
+
+# documentation: build output and pages generated from the code (scripts/gen_docs.py)
+docs/_build/
+docs/generated/
