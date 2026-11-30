@@ -44,11 +44,14 @@ existed after connecting; other messages are dropped while not connected.
 **Reasons:** states must not get lost (e.g. the mode at start), but a motor command delivered
 seconds later would be dangerous.
 
-## Typed topic declarations
+## Topics as plain strings
 
-**Decision:** every topic is declared once in `Topics` with its message type.
-**Reasons:** one place for the contract between platform, nodes and GUI; the bus checks the types,
-nodes do not repeat them, and the reference documentation is generated from the declarations.
+**Decision:** the topics are plain strings, attributes of `Topics`. A node states the message type
+it expects when subscribing. The message types of the topics are listed in a simple table
+(`TOPIC_TABLE`) for the documentation.
+**Reasons:** an earlier version declared every topic with its message type (descriptors, a `str`
+subclass, type checks in the bus). It was elegant, but too much advanced Python for students who
+should learn MQTT: a topic should look like what it is - a string.
 
 ## Sphinx for the documentation
 

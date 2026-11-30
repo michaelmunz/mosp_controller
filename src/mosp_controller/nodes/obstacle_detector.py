@@ -18,19 +18,18 @@ class ObstacleDetector(Node):
 
     node_name = "obstacle_detector"
 
-    def __init__(self, bus: MessageBus, topics: Topics, threshold_mm: int = 400, name: str | None = None):
+    def __init__(self, bus: MessageBus, topics: Topics, threshold_mm: int = 400):
         """
         Args:
             bus: message bus to communicate with other nodes
             topics: topics of the platform this node belongs to
             threshold_mm: measurements closer than this are reported as obstacle
-            name: name of this node instance, default: node_name of the class
         """
-        super().__init__(bus, topics, name)
+        super().__init__(bus, topics)
         self.threshold_mm = threshold_mm
 
     def start(self) -> None:
-        self.subscribe(self.topics.ULTRASONIC, self.on_ultrasonic)
+        self.subscribe(self.topics.ULTRASONIC, self.on_ultrasonic, UltrasonicData)
 
     def on_ultrasonic(self, data: UltrasonicData) -> None:
         if data.dist_mm < self.threshold_mm:

@@ -21,22 +21,21 @@ class ObstacleAvoidance(Node):
 
     node_name = "obstacle_avoidance"
 
-    def __init__(self, bus: MessageBus, topics: Topics, threshold_mm: int = 200, name: str | None = None):
+    def __init__(self, bus: MessageBus, topics: Topics, threshold_mm: int = 200):
         """
         Args:
             bus: message bus to communicate with other nodes
             topics: topics of the platform this node belongs to
             threshold_mm: obstacles closer than this trigger an emergency stop
-            name: name of this node instance, default: node_name of the class
         """
-        super().__init__(bus, topics, name)
+        super().__init__(bus, topics)
         self.threshold_mm = threshold_mm
         self.enabled = False  # until the platform reports the mode "avoid obstacles"
 
     def start(self) -> None:
         # the mode is retained: it is received immediately, also if this node starts later than the platform
-        self.subscribe(self.topics.MODE, self.on_mode)
-        self.subscribe(self.topics.OBSTACLE, self.on_obstacle)
+        self.subscribe(self.topics.MODE, self.on_mode, PlatformModeState)
+        self.subscribe(self.topics.OBSTACLE, self.on_obstacle, ObstacleData)
 
     def on_mode(self, state: PlatformModeState) -> None:
         enabled = state.mode == AutonomousModeCommand.AVOID_OBSTACLES_MODE

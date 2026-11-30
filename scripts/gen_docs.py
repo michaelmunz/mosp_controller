@@ -4,7 +4,7 @@
 
 Called automatically by Sphinx (docs/conf.py) before every build. Generates Markdown (MyST) pages:
 
-    topics.md      all MQTT topics with message type, retained flag and description (Topics.specs())
+    topics.md      all MQTT topics with message type, retained flag and description (topics.TOPIC_TABLE)
     messages.md    all message classes with their fields (pydantic models)
     protocol.md    the serial protocol: codes of sensors and actuators (protocol.SENSORS / ACTUATORS)
     nodes.md       the nodes with their description (nodes.NODES and the nodes of the controller)
@@ -45,22 +45,29 @@ def write(path: pathlib.Path, content: str) -> None:
 # --- topics --------------------------------------------------------------------------------------------------
 
 
-def topics_page() -> str:
+def topic_pattern(attribute: str) -> str:
+    """Topic of a Topics attribute with the placeholder <id>, e.g. "mosp/<id>/sensor/imu"."""
     from mosp_controller.topics import Topics
+
+    return getattr(Topics("id"), attribute).replace("mosp/id/", "mosp/<id>/", 1)
+
+
+def topics_page() -> str:
+    from mosp_controller.topics import TOPIC_TABLE
 
     lines = [
         GENERATED_NOTE,
         "# MQTT topics\n\n",
-        "All topics of a platform, as declared in the class "
-        "{py:class}`~mosp_controller.topics.Topics`. `<id>` is the platform id, e.g. `mosp01`.\n\n",
+        "All topics of a platform, defined in the class {py:class}`~mosp_controller.topics.Topics`. "
+        "`<id>` is the platform id, e.g. `mosp01`.\n\n",
         "| Topic | Attribute | Message | Retained | Description |\n",
         "|---|---|---|---|---|\n",
     ]
-    for spec in Topics.specs():
-        message = spec.message_type.__name__
+    for attribute, message_type, retained, description in TOPIC_TABLE:
+        message = message_type.__name__
         lines.append(
-            f"| `mosp/<id>/{spec.kind}/{spec.path}` | `Topics.{spec.name}` | [{message}](messages.md#{message.lower()}) "
-            f"| {'yes' if spec.retained else ''} | {cell(spec.description)} |\n"
+            f"| `{topic_pattern(attribute)}` | `topics.{attribute}` | [{message}](messages.md#{message.lower()}) "
+            f"| {'yes' if retained else ''} | {cell(description)} |\n"
         )
     return "".join(lines)
 
@@ -122,7 +129,7 @@ def protocol_page() -> str:
     for sensor in SENSORS:
         lines.append(
             f"| `0x{sensor.code:04X}` | {sensor.name} | {sensor.message_type.__name__} "
-            f"| `mosp/<id>/{sensor.topic.kind}/{sensor.topic.path}` |\n"
+            f"| `{topic_pattern(sensor.topic)}` |\n"
         )
     lines += [
         "\n## Actuators (Raspberry Pi → microcontroller)\n\n",
@@ -132,7 +139,7 @@ def protocol_page() -> str:
         stopped = "yes" if actuator.safe_command is not None else ""
         lines.append(
             f"| `0x{actuator.code:04X}` | {actuator.name} | {actuator.message_type.__name__} "
-            f"| `mosp/<id>/{actuator.topic.kind}/{actuator.topic.path}` | {stopped} |\n"
+            f"| `{topic_pattern(actuator.topic)}` | {stopped} |\n"
         )
     return "".join(lines)
 

@@ -14,11 +14,11 @@ and deterministic.
 
 | File | Tests |
 |---|---|
-| `test_bus.py` | both buses, wildcards, retained messages, type checks, the `Node` base class |
+| `test_bus.py` | both buses, wildcards, retained messages, the `Node` base class |
 | `test_nodes.py` | obstacle nodes, platform node, drive node |
 | `test_safety.py` | emergency stop state machine, heartbeat watchdog (with a fake clock) |
 | `test_serial_bridge.py` | protocol tables, reference frames for every sensor, emergency stop |
-| `test_topics.py` | topic schema and declarations |
+| `test_topics.py` | topic schema, topic table |
 | `test_mqtt_data.py` | JSON round trip of every message type, invalid payloads |
 | `test_gui_client.py` | the client of the GUI (without window) |
 

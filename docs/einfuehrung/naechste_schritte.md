@@ -18,8 +18,8 @@ class AbstandsAnzeige(Node):
     node_name = "abstands_anzeige"
 
     def start(self) -> None:
-        # bei jeder Ultraschall-Messung on_ultrasonic aufrufen
-        self.subscribe(self.topics.ULTRASONIC, self.on_ultrasonic)
+        # bei jeder Ultraschall-Messung (UltrasonicData) on_ultrasonic aufrufen
+        self.subscribe(self.topics.ULTRASONIC, self.on_ultrasonic, UltrasonicData)
 
     def on_ultrasonic(self, data: UltrasonicData) -> None:
         print(f"Abstand: {data.dist_mm} mm")

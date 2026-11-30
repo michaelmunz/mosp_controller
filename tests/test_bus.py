@@ -260,8 +260,7 @@ def test_node_receives_only_its_message_type():
     bus, topics = InMemoryBus(), Topics("test")
     EchoNode(bus, topics).start()
 
-    # wrong type, as a client in another language could send it (plain topic string: no type check)
-    bus.publish(str(topics.ULTRASONIC), MotorCommand(timestamp=1, pwm=1))
+    bus.publish(topics.ULTRASONIC, MotorCommand(timestamp=1, pwm=1))  # wrong type: ignored
     bus.publish(topics.ULTRASONIC, ultrasonic(123))
 
     assert bus.messages(topics.OBSTACLE) == [ObstacleData(distance_mm=123, sources=["echo"])]
@@ -282,7 +281,6 @@ def test_node_name():
     bus, topics = InMemoryBus(), Topics("test")
 
     assert EchoNode(bus, topics).name == "echo"
-    assert EchoNode(bus, topics, name="echo2").name == "echo2"
 
 
 def test_mqtt_bus_sends_retained_messages_after_connecting():
@@ -323,43 +321,6 @@ def test_mqtt_bus_online_state_and_last_will():
     online = [MQTTData.from_json(p) for t, p, r in fake.published if t == "mosp/a/state/online"]
     assert [o.online for o in online] == [True, False]  # type: ignore[attr-defined]
     assert fake.disconnected
-
-
-def test_publish_checks_declared_message_type():
-    bus, topics = InMemoryBus(), Topics("test")
-
-    with pytest.raises(TypeError, match="expects UltrasonicData"):
-        bus.publish(topics.ULTRASONIC, MotorCommand(timestamp=1, pwm=1))
-
-
-def test_publish_retains_as_declared():
-    """States are declared retained: they are kept without passing retain=True."""
-    from mosp_controller.mqtt.mqtt_data import OnlineState
-
-    bus, topics = InMemoryBus(), Topics("test")
-    bus.publish(topics.ONLINE, OnlineState(timestamp=1, online=True))  # declared retained
-    bus.publish(topics.MOTOR_LEFT, MotorCommand(timestamp=1, pwm=5))  # not retained
-
-    received, handler = recorder()
-    bus.subscribe("mosp/test/#", handler)
-
-    assert [topic for topic, _ in received] == [topics.ONLINE]
-
-
-def test_subscribe_uses_declared_message_type():
-    """Node.subscribe without type: the type declared for the topic is used."""
-    bus, topics = InMemoryBus(), Topics("test")
-    received: typing.List[UltrasonicData] = []
-
-    class Listener(Node):
-        def start(self) -> None:
-            self.subscribe(self.topics.ULTRASONIC, received.append)
-
-    Listener(bus, topics).start()
-    bus.publish(str(topics.ULTRASONIC), MotorCommand(timestamp=1, pwm=1))  # other type: ignored
-    bus.publish(topics.ULTRASONIC, ultrasonic(77))
-
-    assert [m.dist_mm for m in received] == [77]
 
 
 def test_mqtt_bus_disconnect_waits_until_queued_messages_are_sent():

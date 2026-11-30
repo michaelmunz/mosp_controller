@@ -11,14 +11,13 @@ from mosp_controller.mqtt.mqtt_data import ObstacleData, UltrasonicData
 class ObstacleDetector(Node):
     node_name = "obstacle_detector"
 
-    def __init__(self, bus, topics, threshold_mm: int = 400, name=None):
-        super().__init__(bus, topics, name)
+    def __init__(self, bus, topics, threshold_mm: int = 400):
+        super().__init__(bus, topics)
         self.threshold_mm = threshold_mm
 
     def start(self) -> None:
-        # call on_ultrasonic for every message on the ultrasonic topic - its type
-        # (UltrasonicData) is declared in Topics, so it does not need to be repeated here
-        self.subscribe(self.topics.ULTRASONIC, self.on_ultrasonic)
+        # call on_ultrasonic for every UltrasonicData message on the ultrasonic topic
+        self.subscribe(self.topics.ULTRASONIC, self.on_ultrasonic, UltrasonicData)
 
     def on_ultrasonic(self, data: UltrasonicData) -> None:
         if data.dist_mm < self.threshold_mm:

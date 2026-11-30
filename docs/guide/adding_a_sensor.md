@@ -7,9 +7,9 @@ per sensor:
 ```python
 # fmt: off
 SENSORS = [
-    #      name               code    topic
-    Sensor("imu",             0x00B4, Topics.IMU),
-    Sensor("ultrasonic",      0x0601, Topics.ULTRASONIC),
+    #      name               code    message type    topic
+    Sensor("imu",             0x00B4, IMUData,        "IMU"),
+    Sensor("ultrasonic",      0x0601, UltrasonicData, "ULTRASONIC"),
     ...
 ]
 # fmt: on
@@ -34,10 +34,15 @@ The current codes are listed in the [serial protocol reference](../generated/pro
            return TemperatureData(timestamp=timestamp, code=code, temperature_c=raw / 100)
    ```
 
-2. **Topic declaration** in the class `Topics` (`src/mosp_controller/topics.py`):
+2. **Topic** in the class `Topics` (`src/mosp_controller/topics.py`), and a line in `TOPIC_TABLE`
+   in the same file for the documentation:
 
    ```python
-   TEMPERATURE = TopicSpec(SENSOR, "temperature", TemperatureData, "Temperature of the platform in °C")
+   self.TEMPERATURE = self.sensor("temperature")
+   ```
+
+   ```python
+   (("TEMPERATURE", TemperatureData, False, "Temperature of the platform in °C"),)
    ```
 
 3. **One line** in `SENSORS` - the code must match the firmware:
@@ -45,7 +50,7 @@ The current codes are listed in the [serial protocol reference](../generated/pro
    ```python
    SENSORS = [
        ...
-       Sensor("temperature", 0x0610, Topics.TEMPERATURE),
+       Sensor("temperature", 0x0610, TemperatureData, "TEMPERATURE"),
    ]
    ```
 

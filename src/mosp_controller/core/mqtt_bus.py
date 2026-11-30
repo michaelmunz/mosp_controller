@@ -8,7 +8,7 @@ import paho.mqtt.client as mqtt
 
 from .. import utils
 from ..mqtt.mqtt_data import MessageDecodeError, MQTTData, OnlineState
-from .bus import MessageHandler, Subscriptions, prepare_publish
+from .bus import MessageHandler, Subscriptions
 
 
 class MqttBus:
@@ -101,7 +101,7 @@ class MqttBus:
 
     # --- MessageBus ---------------------------------------------------------------------------
 
-    def publish(self, topic: str, message: MQTTData, retain: typing.Optional[bool] = None) -> None:
+    def publish(self, topic: str, message: MQTTData, retain: bool = False) -> None:
         """Publish a message.
 
         Without connection to the broker:
@@ -109,7 +109,6 @@ class MqttBus:
           - other messages are dropped: a command delivered seconds later (e.g. a motor PWM) would be
             dangerous, the sender has to send it again when it is still valid
         """
-        retain = prepare_publish(topic, message, retain)
         payload = message.to_json()
         with self._lock:
             if not self.is_connected():

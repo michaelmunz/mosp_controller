@@ -55,7 +55,6 @@ class SafetyNode(Node):
         heartbeat_timeout_s: float = 1.0,
         check_interval_s: float = 0.1,
         clock: typing.Callable[[], float] = time.monotonic,
-        name: str | None = None,
     ):
         """
         Args:
@@ -64,7 +63,7 @@ class SafetyNode(Node):
                               call check_heartbeats() instead)
             clock: time source in seconds - replaced by a fake clock in tests
         """
-        super().__init__(bus, topics, name)
+        super().__init__(bus, topics)
         self.heartbeat_timeout_s = heartbeat_timeout_s
         self.check_interval_s = check_interval_s
         self.clock = clock
@@ -77,8 +76,8 @@ class SafetyNode(Node):
         self._lock = threading.RLock()
 
     def start(self) -> None:
-        self.subscribe(self.topics.EMERGENCY_STOP, self.on_request)
-        self.subscribe(self.topics.HEARTBEAT, self.on_heartbeat)
+        self.subscribe(self.topics.EMERGENCY_STOP, self.on_request, EmergencyStopCommand)
+        self.subscribe(self.topics.HEARTBEAT, self.on_heartbeat, Heartbeat)
         self._publish_state()
         if self.check_interval_s > 0:
             self.every(self.check_interval_s, self.check_heartbeats)
@@ -127,4 +126,4 @@ class SafetyNode(Node):
         state = EmergencyStopState(
             timestamp=utils.get_current_timestamp(), active=self.state == SafetyState.STOPPED, reason=self.reason
         )
-        self.publish(self.topics.EMERGENCY_STOP_STATE, state)
+        self.publish(self.topics.EMERGENCY_STOP_STATE, state, retain=True)

@@ -18,7 +18,6 @@ import typing
 import paho.mqtt.client as mqtt
 
 from ..mqtt.mqtt_data import MQTTData
-from ..topics import Topic
 
 # function called for every received message: handler(topic, message)
 MessageHandler = typing.Callable[[str, MQTTData], None]
@@ -27,14 +26,11 @@ MessageHandler = typing.Callable[[str, MQTTData], None]
 class MessageBus(typing.Protocol):
     """Interface of a message bus, see module documentation."""
 
-    def publish(self, topic: str, message: MQTTData, retain: typing.Optional[bool] = None) -> None:
+    def publish(self, topic: str, message: MQTTData, retain: bool = False) -> None:
         """Send a message to all subscribers of the topic.
 
         retain=True: the bus keeps the last message of the topic and delivers it to everyone who
-        subscribes later (used for states like the platform mode). Default: as declared for the topic
-        (see topics.py), False for plain topic strings.
-
-        Raises TypeError if the message is not of the type declared for the topic.
+        subscribes later (used for states like the platform mode).
         """
         ...
 
@@ -48,18 +44,6 @@ class MessageBus(typing.Protocol):
     def unsubscribe(self, topic_filter: str, handler: MessageHandler) -> None:
         """Stop calling a handler registered with subscribe()."""
         ...
-
-
-def prepare_publish(topic: str, message: MQTTData, retain: typing.Optional[bool]) -> bool:
-    """Check the message against the declaration of the topic and return whether to retain it.
-
-    Used by all buses, so every publisher (nodes, GUI, CLI, tests) is checked the same way.
-    """
-    if isinstance(topic, Topic):
-        topic.check(message)
-        if retain is None:
-            return topic.spec.retained
-    return bool(retain)
 
 
 def topic_matches(topic_filter: str, topic: str) -> bool:

@@ -19,7 +19,7 @@ and the GUI must be updated together, on the Raspberry Pi run `./setup_local.sh`
 - Safety node: latching emergency stop, heartbeat watchdog of the operators (GUI, CLI), emergency
   stop button available in every mode
 - Table-driven serial bridge (`protocol.py`); motors are stopped at start
-- Typed topic declarations `mosp/<platform_id>/{sensor,cmd,state,event}/...`, platform id per MOSP
+- Topic schema `mosp/<platform_id>/{sensor,cmd,state,event}/...`, platform id per MOSP
   (`setup_local.sh`), several platforms can share one broker
 - GUI and CLI find the platforms on the broker and show them for selection, offline platforms are
   marked; the GUI shows the actual mode and emergency stop state

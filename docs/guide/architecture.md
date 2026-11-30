@@ -43,10 +43,10 @@ Message
 
 Topic
 : `mosp/<platform_id>/<kind>/<component>[/<detail>]` with the kinds `sensor` (measurements), `cmd`
-  (requests), `state` (current states, retained) and `event` (derived information). Every topic is
-  declared once in {py:class}`~mosp_controller.topics.Topics` with its message type, a description
-  and whether it is retained. The message bus checks that only messages of the declared type are
-  published on a topic. See the [topic reference](../generated/topics.md).
+  (requests), `state` (current states, retained) and `event` (derived information). All topics of
+  a platform are attributes of {py:class}`~mosp_controller.topics.Topics`, e.g.
+  `Topics("mosp01").ULTRASONIC` is `"mosp/mosp01/sensor/ultrasonic"`. See the
+  [topic reference](../generated/topics.md).
 
 Message bus
 : The protocol {py:class}`~mosp_controller.core.bus.MessageBus` with two implementations:
@@ -98,6 +98,5 @@ sequenceDiagram
 | Strategy / test double | `MqttBus` and `InMemoryBus` implement the same protocol |
 | Registry | message classes register themselves (`MQTTData`), `NODES` |
 | Table-driven design | serial protocol tables in `protocol.py` |
-| Descriptor | topic declarations in `Topics` |
 | State machine | emergency stop in the `safety` node |
 | Template method | `Node.start()` implemented by every node |

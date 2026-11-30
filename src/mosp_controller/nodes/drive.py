@@ -27,15 +27,14 @@ class DriveNode(Node):
         wheel_diameter_mm: int,
         wheel_base_mm: int,
         max_pwm: int,
-        name: str | None = None,
     ):
-        super().__init__(bus, topics, name)
+        super().__init__(bus, topics)
         self.wheel_diameter_mm = wheel_diameter_mm
         self.wheel_base_mm = wheel_base_mm
         self.max_pwm = max_pwm
 
     def start(self) -> None:
-        self.subscribe(self.topics.PLATFORM_DRIVE, self.on_drive_command)
+        self.subscribe(self.topics.PLATFORM_DRIVE, self.on_drive_command, PlatformKinematicCommand)
 
     def on_drive_command(self, command: PlatformKinematicCommand) -> None:
         pwm_left, pwm_right = self.motor_pwm(command.velocity, command.angular_velocity)

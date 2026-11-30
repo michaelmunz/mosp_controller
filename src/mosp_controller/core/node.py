@@ -10,9 +10,8 @@ Example - a node that reports obstacles closer than 400 mm:
         node_name = "obstacle_detector"
 
         def start(self) -> None:
-            # call on_ultrasonic for every message on the ultrasonic topic - its type
-            # (UltrasonicData) is declared in Topics, so it does not need to be repeated here
-            self.subscribe(self.topics.ULTRASONIC, self.on_ultrasonic)
+            # call on_ultrasonic for every UltrasonicData message on the ultrasonic topic
+            self.subscribe(self.topics.ULTRASONIC, self.on_ultrasonic, UltrasonicData)
 
         def on_ultrasonic(self, data: UltrasonicData) -> None:
             if data.dist_mm < 400:
@@ -34,7 +33,7 @@ import threading
 import typing
 
 from ..mqtt.mqtt_data import MQTTData
-from ..topics import Topic, Topics
+from ..topics import Topics
 from .bus import MessageBus, MessageHandler
 
 M = typing.TypeVar("M", bound=MQTTData)
@@ -46,16 +45,15 @@ class Node(abc.ABC):
     # name of the node, e.g. "obstacle_detector"; used for logging and as default client id
     node_name: typing.ClassVar[str] = "node"
 
-    def __init__(self, bus: MessageBus, topics: Topics, name: typing.Optional[str] = None):
+    def __init__(self, bus: MessageBus, topics: Topics):
         """
         Args:
             bus: message bus to communicate with other nodes
             topics: topics of the MOSP this node belongs to
-            name: name of this node instance, default: node_name of the class
         """
         self.bus = bus
         self.topics = topics
-        self.name = name or self.node_name
+        self.name = self.node_name
         self.logger = logging.getLogger(f"node.{self.name}")
         self._subscriptions: typing.List[typing.Tuple[str, MessageHandler]] = []
         self._stopped = threading.Event()
@@ -91,7 +89,7 @@ class Node(abc.ABC):
         self,
         topic_filter: str,
         handler: typing.Callable[[M], None],
-        message_type: typing.Optional[typing.Type[M]] = None,
+        message_type: typing.Type[M] = MQTTData,  # type: ignore[assignment]
     ) -> None:
         """Call handler(message) for every message of message_type on topics matching topic_filter.
 
@@ -100,14 +98,10 @@ class Node(abc.ABC):
 
         Args:
             topic_filter: a topic, e.g. ``self.topics.ULTRASONIC``, or a filter with wildcards
-            handler: called with every received message
-            message_type: default: the type declared for the topic (e.g. IMUData for topics.IMU),
-                so it does not need to be repeated. For topic filters with wildcards: MQTTData
-                (all messages).
+            handler: called with every received message of message_type
+            message_type: type of the messages expected on the topic, e.g. UltrasonicData.
+                Default: MQTTData, i.e. all messages.
         """
-        if message_type is None:
-            message_type = topic_filter.spec.message_type if isinstance(topic_filter, Topic) else MQTTData  # type: ignore[assignment]
-        assert message_type is not None
 
         def receive(topic: str, message: MQTTData) -> None:
             if isinstance(message, message_type):
@@ -118,8 +112,8 @@ class Node(abc.ABC):
         self.bus.subscribe(topic_filter, receive)
         self._subscriptions.append((topic_filter, receive))
 
-    def publish(self, topic: str, message: MQTTData, retain: typing.Optional[bool] = None) -> None:
-        """Send a message, see MessageBus.publish (retain default: as declared for the topic)."""
+    def publish(self, topic: str, message: MQTTData, retain: bool = False) -> None:
+        """Send a message, see MessageBus.publish."""
         self.bus.publish(topic, message, retain=retain)
 
     def __repr__(self) -> str:

@@ -27,7 +27,7 @@ src/mosp_controller/     Python package
   mqtt/                  message classes
   serial_interface/      serial interface (COBS, checksum) to the microcontroller
   protocol.py            codes of sensors and actuators in the serial protocol
-  topics.py              MQTT topic declarations
+  topics.py              MQTT topics
   remote/                GUI (mosp-gui) and command line (mosp-remote-cli) for the PC
   cfg/                   configuration files
 tests/                   unit tests; integration/: tests with a real MQTT broker

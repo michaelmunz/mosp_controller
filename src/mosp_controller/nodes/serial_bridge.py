@@ -54,9 +54,8 @@ class SerialBridge(Node):
         serial: SerialPort,
         sensors: typing.Sequence[Sensor] = SENSORS,
         actuators: typing.Sequence[Actuator] = ACTUATORS,
-        name: str | None = None,
     ):
-        super().__init__(bus, topics, name)
+        super().__init__(bus, topics)
         self.serial = serial
         self.sensors = {sensor.code: sensor for sensor in sensors}
         self.actuators = list(actuators)
@@ -73,10 +72,11 @@ class SerialBridge(Node):
             # "actuator=actuator": every lambda keeps its own actuator. Without it, all lambdas would
             # use the variable of the loop and thus the last actuator (late binding in Python).
             self.subscribe(
-                self.topics.of(actuator.topic),
+                getattr(self.topics, actuator.topic),
                 lambda command, actuator=actuator: self.on_command(actuator, command),
+                actuator.message_type,
             )
-        self.subscribe(self.topics.EMERGENCY_STOP_STATE, self.on_emergency_stop)
+        self.subscribe(self.topics.EMERGENCY_STOP_STATE, self.on_emergency_stop, EmergencyStopState)
 
     # --- microcontroller -> bus ---------------------------------------------------------------------
 
@@ -91,7 +91,7 @@ class SerialBridge(Node):
         if sensor is None:
             return False
         message = sensor.message_type.from_bytes(frame)  # type: ignore[attr-defined]
-        self.publish(self.topics.of(sensor.topic), message)
+        self.publish(getattr(self.topics, sensor.topic), message)
         return True
 
     # --- bus -> microcontroller -----------------------------------------------------------------------
