@@ -68,7 +68,8 @@ class Configuration:
         self.baud_rate = config.getint("SERIAL", "baud_rate", fallback=None)
         self.mqtt_host = config.get("MQTT", "host", fallback=None)
         self.mqtt_port = config.getint("MQTT", "port", fallback=None)
-        self.tof_to_cm_scaling = config.getint("SENSORS", "tof_to_cm_scaling", fallback=0)
+        # time of flight of the ultrasonic signal per cm distance (there and back) in us
+        self.tof_to_cm_scaling = config.getint("SENSORS", "tof_to_cm_scaling", fallback=58)
         self.max_pwm = config.getint("PLATFORM", "max_pwm", fallback=0)
         self.wheel_base_mm = config.getint("PLATFORM", "wheel_base_mm", fallback=0)
         self.wheel_diameter_mm = config.getint("PLATFORM", "wheel_diameter_mm", fallback=0)

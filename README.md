@@ -109,27 +109,52 @@ messages on MQTT topics and does not know where the other nodes run. Therefore e
 on the Raspberry Pi or on a PC:
 
 ```
- Raspberry Pi                                           PC
-┌────────────────────────────────────┐  MQTT  ┌──────────────────────────────────┐
-│ mosp-controller                    │◄──────►│ mosp-gui                         │
-│   serial interface, sensors, motors│        │ mosp-node obstacle_avoidance ... │
-│   platform (publishes state/mode)  │        │   (nodes moved to the PC)        │
-│   nodes from [NODES] run           │        └──────────────────────────────────┘
-└────────────────────────────────────┘
+ Raspberry Pi                                                PC
+┌─────────────────────────────────────────┐  MQTT  ┌──────────────────────────────────┐
+│ mosp-controller (one MQTT connection)   │◄──────►│ mosp-gui                         │
+│   serial_bridge  ◄─► microcontroller    │        │ mosp-node obstacle_avoidance ... │
+│   platform, drive                       │        │   (nodes moved to the PC)        │
+│   nodes from [NODES] run                │        └──────────────────────────────────┘
+└─────────────────────────────────────────┘
 ```
 
 | Node | Subscribes | Publishes |
 |---|---|---|
+| `serial_bridge` | `cmd/motor/*`, `cmd/platform/frequency`, `cmd/platform/emergency_stop` | `sensor/*` - translates between the serial protocol and messages, enforces emergency stops |
+| `platform` | `cmd/platform/mode` | `state/mode`, sensor frequency at start |
+| `drive` | `cmd/platform/drive` | `cmd/motor/left`, `cmd/motor/right` |
 | `obstacle_detector` | `sensor/ultrasonic` | `event/obstacle` (distance < 400 mm) |
 | `obstacle_avoidance` | `state/mode`, `event/obstacle` | `cmd/platform/emergency_stop` (in mode "avoid obstacles", distance < 200 mm) |
 
-The controller starts the nodes listed in `[NODES] run` of `cfg/config.ini`. To run a node on the PC
+`serial_bridge`, `platform` and `drive` always run in the controller on the Raspberry Pi.
+In addition, the controller starts the nodes listed in `[NODES] run` of `cfg/config.ini`. To run a node on the PC
 instead, remove it from the list on the Raspberry Pi (in `cfg/config_local.ini`, so the change stays
 local) and start it on the PC:
 
 ```bash
 uv run mosp-node obstacle_avoidance --id mosp01      # broker from cfg/config_remote.ini
 ```
+
+### Adding a sensor or actuator
+
+The serial protocol to the microcontroller is defined by two tables in `src/mosp_controller/protocol.py`.
+The `serial_bridge` node works through them, there is no code per sensor:
+
+```python
+# fmt: off
+SENSORS = [
+    #      name               code    message type    topic
+    Sensor("imu",             0x00B4, IMUData,        "IMU"),
+    Sensor("ultrasonic",      0x0601, UltrasonicData, "ULTRASONIC"),
+    ...
+]
+# fmt: on
+```
+
+A new sensor needs a message class with `from_bytes()` (in `mqtt/mqtt_data.py`), a topic (in `topics.py`)
+and one line in `SENSORS` - the code must match the firmware. Actuators work the same way with
+`to_bytes()` and `ACTUATORS`; an actuator with a `safe_command` (the motors) is stopped and locked by
+an emergency stop.
 
 ### Writing a node
 
@@ -172,8 +197,8 @@ src/mosp_controller/     Python package
   core/                  node architecture: MessageBus (MqttBus, InMemoryBus) and Node base class
   nodes/                 the nodes; runner.py: mosp-node
   mqtt/                  MQTT clients and message classes
-  serial_interface/      serial protocol (COBS, checksum) to the microcontroller
-  sensors/ actors/       serial <-> MQTT adapters for sensors and motors
+  serial_interface/      serial interface (COBS, checksum) to the microcontroller
+  protocol.py            codes of sensors and actuators in the serial protocol (tables)
   remote/                GUI (mosp-gui) and command line (mosp-remote-cli) for the PC
   cfg/                   configuration files
   topics.py              MQTT topic schema

@@ -266,7 +266,9 @@ class UltrasonicData(SensorData):
         code = int.from_bytes(bytes_data[0:2], "little", signed=False)
         timestamp = int.from_bytes(bytes_data[2:6], "little", signed=False)
         tof_us = int.from_bytes(bytes_data[6:10], "little", signed=False)
-        dist_mm = tof_us * 10 // config.CONFIG.tof_to_cm_scaling  # convert to mm
+        # time of flight per cm (there and back); 58 us/cm if no configuration is loaded (e.g. in tests)
+        scaling = config.CONFIG.tof_to_cm_scaling if config.CONFIG is not None else 58
+        dist_mm = tof_us * 10 // scaling  # convert to mm
         return UltrasonicData(timestamp=timestamp, tof_us=tof_us, dist_mm=dist_mm, code=code)
 
 

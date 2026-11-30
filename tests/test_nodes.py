@@ -7,10 +7,13 @@ from mosp_controller.mqtt.mqtt_data import (
     AutonomousModeCommand,
     EmergencyStopCommand,
     ObstacleData,
+    PlatformKinematicCommand,
     PlatformModeState,
     UltrasonicData,
 )
 from mosp_controller.nodes import NODES, ObstacleAvoidance, ObstacleDetector
+from mosp_controller.nodes.drive import DriveNode
+from mosp_controller.nodes.platform_node import PlatformNode
 from mosp_controller.nodes.runner import create_nodes
 from mosp_controller.topics import Topics
 
@@ -146,3 +149,65 @@ def test_create_nodes(bus: InMemoryBus, topics: Topics):
 def test_create_unknown_node(bus: InMemoryBus, topics: Topics):
     with pytest.raises(KeyError, match="Unknown node 'no_such_node'"):
         create_nodes(["no_such_node"], bus, topics)
+
+
+# --- PlatformNode ---------------------------------------------------------------------------------------
+
+
+def test_platform_publishes_mode_and_frequency_at_start(bus: InMemoryBus, topics: Topics):
+    PlatformNode(bus, topics, frequency_hz=50).start()
+
+    assert [s.mode for s in bus.messages(topics.MODE)] == [MANUAL]  # type: ignore[attr-defined]
+    assert [f.frequency for f in bus.messages(topics.PLATFORM_FREQUENCY)] == [50]  # type: ignore[attr-defined]
+
+
+def test_platform_mode_command(bus: InMemoryBus, topics: Topics):
+    PlatformNode(bus, topics).start()
+
+    bus.publish(topics.PLATFORM_MODE, AutonomousModeCommand(timestamp=1, mode=AVOID))
+
+    assert bus.messages(topics.MODE)[-1].mode == AVOID  # type: ignore[attr-defined]
+
+
+@pytest.mark.parametrize("mode", [AutonomousModeCommand.FULL_AUTONOMOUS_MODE, 99])
+def test_platform_unsupported_mode_keeps_mode(bus: InMemoryBus, topics: Topics, mode: int):
+    PlatformNode(bus, topics).start()
+    bus.publish(topics.PLATFORM_MODE, AutonomousModeCommand(timestamp=1, mode=AVOID))
+
+    bus.publish(topics.PLATFORM_MODE, AutonomousModeCommand(timestamp=2, mode=mode))
+
+    # the unchanged mode is published again, so the sender sees the result
+    assert [s.mode for s in bus.messages(topics.MODE)] == [MANUAL, AVOID, AVOID]  # type: ignore[attr-defined]
+
+
+def test_platform_mode_enables_obstacle_avoidance(bus: InMemoryBus, topics: Topics):
+    """Platform and obstacle avoidance only know each other via the topic state/mode."""
+    PlatformNode(bus, topics).start()
+    ObstacleAvoidance(bus, topics).start()
+
+    bus.publish(topics.PLATFORM_MODE, AutonomousModeCommand(timestamp=1, mode=AVOID))
+    bus.publish(topics.OBSTACLE, ObstacleData(distance_mm=50, sources=["ultrasonic"]))
+
+    assert len(emergency_stops(bus, topics)) == 1
+
+
+# --- DriveNode ---------------------------------------------------------------------------------------------
+
+
+def test_drive_publishes_motor_commands(bus: InMemoryBus, topics: Topics):
+    DriveNode(bus, topics, wheel_diameter_mm=65, wheel_base_mm=130, max_pwm=127).start()
+
+    bus.publish(topics.PLATFORM_DRIVE, PlatformKinematicCommand(timestamp=1, velocity=0.5, angular_velocity=0.0))
+
+    left, right = bus.messages(topics.MOTOR_LEFT), bus.messages(topics.MOTOR_RIGHT)
+    assert len(left) == 1 and len(right) == 1
+    # TODO: replace by tests of the correct kinematics; the current conversion is not correct yet
+    assert left[0].pwm == right[0].pwm == 50  # type: ignore[attr-defined]
+
+
+def test_drive_limits_pwm(bus: InMemoryBus, topics: Topics):
+    drive = DriveNode(bus, topics, wheel_diameter_mm=65, wheel_base_mm=130, max_pwm=127)
+
+    for velocity, angular in [(100.0, 0.0), (-100.0, 0.0), (0.5, 5.0), (0.5, -5.0)]:
+        left, right = drive.motor_pwm(velocity, angular)
+        assert 0 <= left <= 127 and 0 <= right <= 127

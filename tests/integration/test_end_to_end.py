@@ -13,6 +13,7 @@ A broker can be started with docker:
 import os
 import pathlib
 import queue
+import re
 import subprocess
 import sys
 import threading
@@ -89,6 +90,15 @@ class Controller:
 
     def wait_for_log(self, text: str, timeout: float = TIMEOUT_S) -> bool:
         return wait_until(lambda: self.log_contains(text), timeout)
+
+    def wrote_pwm(self, pwm: int, motor: str = "motor_(left|right)") -> bool:
+        """True if the serial bridge wrote a motor command with this PWM (see SerialBridge._write)."""
+        pattern = re.compile(rf"{motor} -> serial: .*\bpwm={pwm}(?!\d)")
+        with self._lock:
+            return any(pattern.search(line) for line in self.lines)
+
+    def wait_for_pwm(self, pwm: int, motor: str = "motor_(left|right)", timeout: float = TIMEOUT_S) -> bool:
+        return wait_until(lambda: self.wrote_pwm(pwm, motor), timeout)
 
     def output(self) -> str:
         with self._lock:
@@ -196,7 +206,7 @@ def test_gui_sends_nothing_before_selection(controller: Controller, gui_client):
     client.send_motor(11, 11)
     time.sleep(1.0)
 
-    assert not controller.log_contains("Received MotorCommand: 11")
+    assert not controller.wrote_pwm(11)
 
 
 def test_gui_controls_selected_mosp(controller: Controller, gui_client, robot_id: str):
@@ -206,8 +216,8 @@ def test_gui_controls_selected_mosp(controller: Controller, gui_client, robot_id
     time.sleep(0.5)  # let the subscriptions become active
 
     client.send_motor(12, -12)
-    assert controller.wait_for_log("Received MotorCommand: 12")
-    assert controller.wait_for_log("Received MotorCommand: -12")
+    assert controller.wait_for_pwm(12, "motor_left")
+    assert controller.wait_for_pwm(-12, "motor_right")
 
     # sensor data of the selected MOSP reaches the GUI (published here, as there is no serial interface)
     client.publish(topics.WHEEL_RPM_LEFT, RotationData(timestamp=1, code=0x635, rpm=77))
@@ -224,7 +234,7 @@ def test_invalid_message_does_not_stop_controller(controller: Controller, gui_cl
     assert controller.wait_for_log("Dropping invalid message")
 
     client.send_motor(13, 13)
-    assert controller.wait_for_log("Received MotorCommand: 13"), "controller stopped after invalid message"
+    assert controller.wait_for_pwm(13, "motor_left"), "controller stopped after invalid message"
 
 
 def test_cli_with_id(controller: Controller, remote_config_file: pathlib.Path, robot_id: str):
@@ -247,7 +257,7 @@ def test_cli_with_id(controller: Controller, remote_config_file: pathlib.Path, r
     )
 
     assert result.returncode == 0, result.stdout + result.stderr
-    assert controller.wait_for_log("Received MotorCommand: 21"), result.stdout + result.stderr
+    assert controller.wait_for_pwm(21, "motor_left"), result.stdout + result.stderr
 
 
 def test_cli_selection_list(controller: Controller, remote_config_file: pathlib.Path, robot_id: str):
@@ -289,9 +299,7 @@ def test_cli_selection_list(controller: Controller, remote_config_file: pathlib.
     )
 
     assert result.returncode == 0, result.stdout + result.stderr
-    assert controller.wait_for_log("Received MotorCommand: 22"), (
-        f"selected {numbers[0]}:\n{result.stdout}\n{result.stderr}"
-    )
+    assert controller.wait_for_pwm(22, "motor_left"), f"selected {numbers[0]}:\n{result.stdout}\n{result.stderr}"
 
 
 def ultrasonic(dist_mm: int) -> UltrasonicData:
@@ -386,3 +394,10 @@ def wait_for_message_within(data_queue: "queue.Queue", condition, timeout: float
         if condition(topic, data):
             return data
     return None
+
+
+def test_controller_sets_sensor_frequency_at_start(controller: Controller):
+    """The platform node publishes the frequency (retained) before the connection exists; the
+    MqttBus sends it after connecting and the serial bridge writes it to the microcontroller."""
+    assert controller.wait_for_log("platform_frequency -> serial:"), controller.output()[-3000:]
+    assert controller.log_contains("frequency=120")

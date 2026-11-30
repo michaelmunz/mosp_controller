@@ -37,6 +37,9 @@ class MqttBus:
         self.logger = logging.getLogger(f"MqttBus<{client_id}>")
         self._subscriptions = Subscriptions(self.logger)
         self._connected = threading.Event()
+        # retained messages published before the connection was established: topic -> payload
+        self._pending_retained: typing.Dict[str, str] = {}
+        self._lock = threading.Lock()
 
         self.client = mqtt.Client(client_id=client_id, callback_api_version=mqtt.CallbackAPIVersion.VERSION2)  # type: ignore
         self.client.on_connect = self._on_connect
@@ -68,7 +71,22 @@ class MqttBus:
     # --- MessageBus ---------------------------------------------------------------------------
 
     def publish(self, topic: str, message: MQTTData, retain: bool = False) -> None:
+        """Publish a message.
+
+        Without connection to the broker:
+          - retained messages (states) are kept and sent after connecting - only the latest per topic
+          - other messages are dropped: a command delivered seconds later (e.g. a motor PWM) would be
+            dangerous, the sender has to send it again when it is still valid
+        """
         payload = message.to_json()
+        with self._lock:
+            if not self.is_connected():
+                if retain:
+                    self._pending_retained[topic] = payload
+                    self.logger.debug(f"Not connected, sending later: {topic}")
+                else:
+                    self.logger.debug(f"Not connected, dropping message on {topic}")
+                return
         self.logger.debug(f"Publishing to {topic}: {payload}")
         self.client.publish(topic, payload, retain=retain)
 
@@ -90,7 +108,12 @@ class MqttBus:
         # (re)subscribe all topic filters: after a reconnect the broker has forgotten them
         for topic_filter in self._subscriptions.topic_filters():
             self.client.subscribe(topic_filter)
-        self._connected.set()
+        with self._lock:
+            # retained messages published while not connected
+            for topic, payload in self._pending_retained.items():
+                self.client.publish(topic, payload, retain=True)
+            self._pending_retained.clear()
+            self._connected.set()
 
     def _on_disconnect(self, client, userdata, flags, reason_code, properties) -> None:
         self._connected.clear()

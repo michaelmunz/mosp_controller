@@ -260,3 +260,17 @@ def test_node_name():
 
     assert EchoNode(bus, topics).name == "echo"
     assert EchoNode(bus, topics, name="echo2").name == "echo2"
+
+
+def test_mqtt_bus_sends_retained_messages_after_connecting():
+    """States published before the connection exists are sent afterwards - the latest per topic."""
+    bus, fake = make_mqtt_bus()
+
+    bus.publish("state/mode", MotorCommand(timestamp=1, pwm=1), retain=True)
+    bus.publish("state/mode", MotorCommand(timestamp=2, pwm=2), retain=True)
+    bus.publish("cmd/motor/left", MotorCommand(timestamp=3, pwm=3))  # command: dropped, not sent later
+    assert fake.published == []
+
+    bus._on_connect(None, None, None, ReasonCode(), None)
+
+    assert fake.published == [("state/mode", MotorCommand(timestamp=2, pwm=2).to_json(), True)]
