@@ -31,7 +31,7 @@ class DriveNode(Node):
         self.max_pwm = max_pwm
 
     def start(self) -> None:
-        self.subscribe(self.topics.PLATFORM_DRIVE, self.on_drive_command, PlatformKinematicCommand)
+        self.subscribe(self.topics.PLATFORM_DRIVE, self.on_drive_command)
 
     def on_drive_command(self, command: PlatformKinematicCommand) -> None:
         pwm_left, pwm_right = self.motor_pwm(command.velocity, command.angular_velocity)

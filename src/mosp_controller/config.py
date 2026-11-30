@@ -2,7 +2,7 @@ import configparser
 import os
 from typing import List, Optional
 
-from .topics import validate_platform_id
+from .platform_id import validate_platform_id
 
 
 global CONFIG

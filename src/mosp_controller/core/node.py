@@ -10,8 +10,9 @@ Example - a node that reports obstacles closer than 400 mm:
         node_name = "obstacle_detector"
 
         def start(self) -> None:
-            # call on_ultrasonic for every UltrasonicData message on the ultrasonic topic
-            self.subscribe(self.topics.ULTRASONIC, self.on_ultrasonic, UltrasonicData)
+            # call on_ultrasonic for every message on the ultrasonic topic - its type
+            # (UltrasonicData) is declared in Topics, so it does not need to be repeated here
+            self.subscribe(self.topics.ULTRASONIC, self.on_ultrasonic)
 
         def on_ultrasonic(self, data: UltrasonicData) -> None:
             if data.dist_mm < 400:
@@ -33,7 +34,7 @@ import threading
 import typing
 
 from ..mqtt.mqtt_data import MQTTData
-from ..topics import Topics
+from ..topics import Topic, Topics
 from .bus import MessageBus, MessageHandler
 
 M = typing.TypeVar("M", bound=MQTTData)
@@ -90,12 +91,18 @@ class Node(abc.ABC):
         self,
         topic_filter: str,
         handler: typing.Callable[[M], None],
-        message_type: typing.Type[M] = MQTTData,  # type: ignore[assignment]
+        message_type: typing.Optional[typing.Type[M]] = None,
     ) -> None:
         """Call handler(message) for every message of message_type on topics matching topic_filter.
 
-        Messages of other types on the same topic are ignored, so the handler can rely on the type.
+        message_type: default: the type declared for the topic (e.g. IMUData for topics.IMU), so it
+            does not need to be repeated. For topic filters with wildcards: MQTTData (all messages).
+        Messages of other types on the same topic are ignored, so the handler can rely on the type
+        (a client written in another language could send anything).
         """
+        if message_type is None:
+            message_type = topic_filter.spec.message_type if isinstance(topic_filter, Topic) else MQTTData  # type: ignore[assignment]
+        assert message_type is not None
 
         def receive(topic: str, message: MQTTData) -> None:
             if isinstance(message, message_type):
@@ -106,8 +113,8 @@ class Node(abc.ABC):
         self.bus.subscribe(topic_filter, receive)
         self._subscriptions.append((topic_filter, receive))
 
-    def publish(self, topic: str, message: MQTTData, retain: bool = False) -> None:
-        """Send a message, see MessageBus.publish."""
+    def publish(self, topic: str, message: MQTTData, retain: typing.Optional[bool] = None) -> None:
+        """Send a message, see MessageBus.publish (retain default: as declared for the topic)."""
         self.bus.publish(topic, message, retain=retain)
 
     def __repr__(self) -> str:

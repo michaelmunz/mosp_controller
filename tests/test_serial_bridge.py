@@ -97,9 +97,9 @@ def test_codes_and_names_are_unique():
     assert len(names) == len(set(names)), "a name is used twice"
 
 
-def test_topics_exist(topics: Topics):
+def test_topics_are_declared():
     for entry in [*SENSORS, *ACTUATORS]:
-        assert isinstance(getattr(topics, entry.topic, None), str), f"Topics has no attribute {entry.topic}"
+        assert entry.topic in Topics.specs(), f"{entry.name}: topic is not declared in Topics"
 
 
 def test_message_types_can_be_converted():
@@ -123,7 +123,7 @@ def test_sensor_frame_is_published(bridge: SerialBridge, bus: InMemoryBus, topic
 
     assert serial.receive(raw)
 
-    assert bus.messages(getattr(topics, sensor.topic)) == [expected]
+    assert bus.messages(topics.of(sensor.topic)) == [expected]
 
 
 def test_unknown_code_is_not_handled(bridge: SerialBridge):
@@ -150,7 +150,8 @@ def test_frequency_command_is_written(bridge: SerialBridge, bus: InMemoryBus, to
 
 
 def test_command_of_wrong_type_is_ignored(bridge: SerialBridge, bus: InMemoryBus, topics: Topics, serial: FakeSerial):
-    bus.publish(topics.MOTOR_LEFT, PlatformFrequencyCommand(timestamp=1, frequency=40))
+    # plain topic string: no type check, as a client in another language could send it
+    bus.publish(str(topics.MOTOR_LEFT), PlatformFrequencyCommand(timestamp=1, frequency=40))
 
     assert serial.written == []
 

@@ -3,7 +3,17 @@ import re
 
 import pytest
 
-from mosp_controller.topics import ALL_PLATFORM_CONFIGURATIONS, Topics, platform_id_from_topic, validate_platform_id
+from mosp_controller.mqtt.mqtt_data import MQTTData, UltrasonicData
+from mosp_controller.topics import (
+    ALL_PLATFORM_CONFIGURATIONS,
+    ALL_PLATFORM_ONLINE_STATES,
+    STATE,
+    Topic,
+    Topics,
+    TopicSpec,
+    platform_id_from_topic,
+    validate_platform_id,
+)
 
 SRC_DIR = pathlib.Path(__file__).parent.parent / "src" / "mosp_controller"
 
@@ -20,26 +30,49 @@ def test_topic_schema():
     assert topics.OBSTACLE == "mosp/mosp01/event/obstacle"
 
 
-def test_generic_topics():
+def test_declaration_and_topic():
     topics = Topics("mosp01")
 
-    assert topics.sensor("ultrasonic", "front") == "mosp/mosp01/sensor/ultrasonic/front"
-    assert topics.cmd("motor", "left") == topics.MOTOR_LEFT
-    assert topics.state("mode") == "mosp/mosp01/state/mode"
-    assert topics.event("obstacle") == topics.OBSTACLE
-    with pytest.raises(ValueError):
-        topics.sensor()
+    assert isinstance(Topics.ULTRASONIC, TopicSpec)  # at the class: the declaration
+    assert Topics.ULTRASONIC.message_type is UltrasonicData
+    assert isinstance(topics.ULTRASONIC, Topic)  # at an instance: the topic of the platform
+    assert isinstance(topics.ULTRASONIC, str)
+    assert topics.ULTRASONIC.spec is Topics.ULTRASONIC
+    assert topics.of(Topics.ULTRASONIC) == topics.ULTRASONIC
+    assert type(str(topics.ULTRASONIC)) is str  # plain string, e.g. for logging
+
+
+def test_declarations_are_complete():
+    specs = Topics.specs()
+    assert specs, "no topic declarations found"
+
+    for spec in specs:
+        assert spec.description, f"{spec.name} has no description"
+        assert issubclass(spec.message_type, MQTTData), spec.name
+        assert spec.message_type.message_type in MQTTData.registered_types(), spec.name
+        # states are retained: new clients get them immediately
+        if spec.kind == STATE:
+            assert spec.retained, f"state {spec.name} must be retained"
+
+    paths = [(spec.kind, spec.path) for spec in specs]
+    assert len(paths) == len(set(paths)), "a topic is declared twice"
+
+
+def test_topic_check():
+    topics = Topics("mosp01")
+
+    topics.ULTRASONIC.check(UltrasonicData(timestamp=1, code=1, tof_us=58, dist_mm=10))
+    with pytest.raises(TypeError):
+        topics.ULTRASONIC.check(MQTTData.from_json('{"type": "ObstacleData", "distance_mm": 1, "sources": []}'))
 
 
 def test_all_topics_belong_to_platform():
     topics_a, topics_b = Topics("mosp01"), Topics("mosp02")
-    names = [name for name in vars(topics_a) if name.isupper()]
 
-    assert names, "no topic attributes found"
-    for name in names:
-        assert getattr(topics_a, name).startswith("mosp/mosp01/"), name
+    for spec in Topics.specs():
+        assert topics_a.of(spec).startswith("mosp/mosp01/"), spec.name
         # topics of different platforms never collide
-        assert getattr(topics_a, name) != getattr(topics_b, name), name
+        assert topics_a.of(spec) != topics_b.of(spec), spec.name
 
 
 def test_wildcards():
@@ -52,6 +85,7 @@ def test_wildcards():
 def test_all_platform_configurations_matches_configuration_topic():
     assert ALL_PLATFORM_CONFIGURATIONS == "mosp/+/state/configuration"
     assert ALL_PLATFORM_CONFIGURATIONS.replace("+", "mosp01") == Topics("mosp01").CONFIGURATION
+    assert ALL_PLATFORM_ONLINE_STATES == "mosp/+/state/online"
 
 
 @pytest.mark.parametrize(

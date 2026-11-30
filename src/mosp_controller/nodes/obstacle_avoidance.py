@@ -26,8 +26,8 @@ class ObstacleAvoidance(Node):
 
     def start(self) -> None:
         # the mode is retained: it is received immediately, also if this node starts later than the platform
-        self.subscribe(self.topics.MODE, self.on_mode, PlatformModeState)
-        self.subscribe(self.topics.OBSTACLE, self.on_obstacle, ObstacleData)
+        self.subscribe(self.topics.MODE, self.on_mode)
+        self.subscribe(self.topics.OBSTACLE, self.on_obstacle)
 
     def on_mode(self, state: PlatformModeState) -> None:
         enabled = state.mode == AutonomousModeCommand.AVOID_OBSTACLES_MODE

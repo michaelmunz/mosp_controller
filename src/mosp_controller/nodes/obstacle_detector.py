@@ -21,7 +21,7 @@ class ObstacleDetector(Node):
         self.threshold_mm = threshold_mm
 
     def start(self) -> None:
-        self.subscribe(self.topics.ULTRASONIC, self.on_ultrasonic, UltrasonicData)
+        self.subscribe(self.topics.ULTRASONIC, self.on_ultrasonic)
 
     def on_ultrasonic(self, data: UltrasonicData) -> None:
         if data.dist_mm < self.threshold_mm:

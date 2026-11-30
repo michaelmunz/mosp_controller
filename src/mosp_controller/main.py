@@ -74,12 +74,9 @@ def describe(topics: Topics, nodes: list[Node]) -> MOSPConfiguration:
     return MOSPConfiguration(
         platform_id=topics.platform_id,
         max_pwm=config.CONFIG.max_pwm,
-        sensors=[
-            {"sensor_id": s.name, "topic": getattr(topics, s.topic), "type": s.message_type.__name__} for s in SENSORS
-        ],
+        sensors=[{"sensor_id": s.name, "topic": topics.of(s.topic), "type": s.message_type.__name__} for s in SENSORS],
         actors=[
-            {"actor_id": a.name, "topics": [getattr(topics, a.topic)], "type": a.message_type.__name__}
-            for a in ACTUATORS
+            {"actor_id": a.name, "topics": [topics.of(a.topic)], "type": a.message_type.__name__} for a in ACTUATORS
         ],
         platform={"client_id": "platform", "topics": [topics.PLATFORM_MODE, topics.PLATFORM_DRIVE]},
         nodes=[node.name for node in nodes],
@@ -127,7 +124,7 @@ def main(loglevel, config_filename: str = config.PLATFORM_CONFIG_FILE, start_bro
     # Retained: clients that connect later (e.g. the GUI) receive it as well. It is sent as soon as
     # the connection is established.
     logger.debug(f"Publishing MOSP configuration to MQTT topic '{topics.CONFIGURATION}'...")
-    bus.publish(topics.CONFIGURATION, describe(topics, nodes), retain=True)
+    bus.publish(topics.CONFIGURATION, describe(topics, nodes))  # retained, see Topics.CONFIGURATION
 
     bus.connect()
     serial.start_reading()

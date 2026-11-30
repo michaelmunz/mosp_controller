@@ -4,7 +4,7 @@ import logging
 import typing
 
 from ..mqtt.mqtt_data import MQTTData
-from .bus import MessageHandler, Subscriptions, topic_matches
+from .bus import MessageHandler, Subscriptions, prepare_publish, topic_matches
 
 
 class InMemoryBus:
@@ -29,9 +29,10 @@ class InMemoryBus:
         # all published messages in order: (topic, message), for assertions in tests
         self.published: typing.List[typing.Tuple[str, MQTTData]] = []
 
-    def publish(self, topic: str, message: MQTTData, retain: bool = False) -> None:
+    def publish(self, topic: str, message: MQTTData, retain: typing.Optional[bool] = None) -> None:
+        retain = prepare_publish(topic, message, retain)  # like MqttBus: type check, retain as declared
         payload = message.to_json()  # like MqttBus: the message must be serializable
-        self.published.append((topic, MQTTData.from_json(payload)))
+        self.published.append((str(topic), MQTTData.from_json(payload)))
         if retain:
             self._retained[topic] = payload
         for handler in self._subscriptions.matching_handlers(topic):

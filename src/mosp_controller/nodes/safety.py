@@ -74,8 +74,8 @@ class SafetyNode(Node):
         self._lock = threading.RLock()
 
     def start(self) -> None:
-        self.subscribe(self.topics.EMERGENCY_STOP, self.on_request, EmergencyStopCommand)
-        self.subscribe(self.topics.HEARTBEAT, self.on_heartbeat, Heartbeat)
+        self.subscribe(self.topics.EMERGENCY_STOP, self.on_request)
+        self.subscribe(self.topics.HEARTBEAT, self.on_heartbeat)
         self._publish_state()
         if self.check_interval_s > 0:
             self.every(self.check_interval_s, self.check_heartbeats)
@@ -124,4 +124,4 @@ class SafetyNode(Node):
         state = EmergencyStopState(
             timestamp=utils.get_current_timestamp(), active=self.state == SafetyState.STOPPED, reason=self.reason
         )
-        self.publish(self.topics.EMERGENCY_STOP_STATE, state, retain=True)
+        self.publish(self.topics.EMERGENCY_STOP_STATE, state)

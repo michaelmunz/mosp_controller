@@ -74,6 +74,23 @@ All topics follow the schema `mosp/<platform_id>/<kind>/<component>[/<detail>]`,
 Messages are JSON objects with the message type as first field, e.g.
 `{"type": "MotorCommand", "timestamp": 1700000000000, "pwm": 50}`.
 
+Every topic is declared once in the class `Topics`, together with the type of its messages, a
+description and whether it is retained:
+
+```python
+class Topics:
+    IMU = TopicSpec(SENSOR, "imu", IMUData, "Acceleration of the platform (3 axes, raw values)")
+    MODE = TopicSpec(STATE, "mode", PlatformModeState, "Current mode of the platform", retained=True)
+
+
+Topics.IMU  # the declaration: message type, description, retained
+topics = Topics("mosp01")
+topics.IMU  # the topic of this platform: "mosp/mosp01/sensor/imu"
+```
+
+The message bus checks that only messages of the declared type are published on a topic and retains
+them as declared; a node subscribes without naming the type again.
+
 ## Run
 
 The project is installed as package `mosp_controller` into `.venv`, which provides these commands:
@@ -144,16 +161,17 @@ The `serial_bridge` node works through them, there is no code per sensor:
 ```python
 # fmt: off
 SENSORS = [
-    #      name               code    message type    topic
-    Sensor("imu",             0x00B4, IMUData,        "IMU"),
-    Sensor("ultrasonic",      0x0601, UltrasonicData, "ULTRASONIC"),
+    #      name               code    topic
+    Sensor("imu",             0x00B4, Topics.IMU),
+    Sensor("ultrasonic",      0x0601, Topics.ULTRASONIC),
     ...
 ]
 # fmt: on
 ```
 
-A new sensor needs a message class with `from_bytes()` (in `mqtt/mqtt_data.py`), a topic (in `topics.py`)
-and one line in `SENSORS` - the code must match the firmware. Actuators work the same way with
+A new sensor needs a message class with `from_bytes()` (in `mqtt/mqtt_data.py`), a topic declaration
+with this message type (in `Topics`, `topics.py`) and one line in `SENSORS` - the code must match the
+firmware. Actuators work the same way with
 `to_bytes()` and `ACTUATORS`; an actuator with a `safe_command` (the motors) is stopped and locked by
 an emergency stop.
 
@@ -168,8 +186,9 @@ class ObstacleDetector(Node):
     node_name = "obstacle_detector"
 
     def start(self) -> None:
-        # call on_ultrasonic for every UltrasonicData message on the ultrasonic topic
-        self.subscribe(self.topics.ULTRASONIC, self.on_ultrasonic, UltrasonicData)
+        # call on_ultrasonic for every message on the ultrasonic topic - its type
+        # (UltrasonicData) is declared in Topics, so it does not need to be repeated here
+        self.subscribe(self.topics.ULTRASONIC, self.on_ultrasonic)
 
     def on_ultrasonic(self, data: UltrasonicData) -> None:
         if data.dist_mm < 400:
