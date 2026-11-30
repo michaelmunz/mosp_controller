@@ -1,0 +1,50 @@
+# Changelog
+
+All notable changes of the MOSP software. The format is based on
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow
+[Semantic Versioning](https://semver.org/) (while the version is 0.x, minor versions may contain
+breaking changes).
+
+Raspberry Pi and GUI must always run the same version.
+
+## [Unreleased]
+
+Planned as version 0.1.0, the first version with the node architecture. Not compatible with earlier versions: the Raspberry Pi
+and the GUI must be updated together, on the Raspberry Pi run `./setup_local.sh` again.
+
+### Added
+
+- Node architecture: message bus (`MqttBus`, `InMemoryBus` for tests) and `Node` base class; nodes
+  can run on the Raspberry Pi or on a PC (`mosp-node`), configured in `[NODES] run`
+- Safety node: latching emergency stop, heartbeat watchdog of the operators (GUI, CLI), emergency
+  stop button available in every mode
+- Table-driven serial bridge (`protocol.py`); motors are stopped at start
+- Typed topic declarations `mosp/<platform_id>/{sensor,cmd,state,event}/...`, platform id per MOSP
+  (`setup_local.sh`), several platforms can share one broker
+- GUI and CLI find the platforms on the broker and show them for selection, offline platforms are
+  marked; the GUI shows the actual mode and emergency stop state
+- Documentation with Sphinx, published on GitHub Pages: German introduction, English developer
+  guide, reference generated from the code
+- Tests (unit and integration), CI on GitHub Actions, `check.bat`, pre-commit hooks, ruff
+
+### Changed
+
+- Installable package built with uv; the Raspberry Pi installs with pip from `requirements-pi.txt`
+- Messages carry their type in the JSON field `type` (was `classname`)
+- Configuration files in `src/mosp_controller/cfg/`; the remote configuration contains only the
+  MQTT connection
+
+### Fixed
+
+- An invalid MQTT message no longer stops the receiving client
+- The last message before disconnecting (e.g. the motor stop when closing the GUI) is no longer lost
+- Retained states published before the connection exists are sent after connecting
+- Division by zero in the ultrasonic conversion if `tof_to_cm_scaling` was missing
+
+### Known issues
+
+- The kinematics of the drive node (`cmd/platform/drive`) is not correct yet
+- The obstacle avoidance latches the emergency stop, so the platform cannot back away from an obstacle
+- The microcontroller does not stop the motors by itself if commands stop arriving
+
+[Unreleased]: https://github.com/michaelmunz/mosp_controller/commits/main

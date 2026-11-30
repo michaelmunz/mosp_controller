@@ -1,0 +1,70 @@
+name: Bug report / Fehler melden
+description: Something does not work as expected / Etwas funktioniert nicht wie erwartet
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please fill in as much as you can - English or German.
+        Danke für die Meldung! Bitte so viel wie möglich ausfüllen - auf Englisch oder Deutsch.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened? / Was ist passiert?
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce / Schritte zum Nachstellen
+      placeholder: |
+        1. Start mosp-gui
+        2. Select mosp01
+        3. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior / Erwartetes Verhalten
+    validations:
+      required: true
+
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component / Komponente
+      options:
+        - Controller on the Raspberry Pi (mosp-controller)
+        - GUI (mosp-gui)
+        - Command line (mosp-remote-cli)
+        - Node (mosp-node)
+        - Installation / setup
+        - Documentation
+        - Other / Sonstiges
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Software version / Softwarestand
+      description: "Output of / Ausgabe von: git log -1 --format=%h"
+      placeholder: 935a28d
+
+  - type: input
+    id: platform
+    attributes:
+      label: Platform / Plattform
+      description: Platform id, Raspberry Pi model, firmware version of the microcontroller
+      placeholder: mosp01, Raspberry Pi Zero W, firmware 1.2
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log output / Log-Ausgabe
+      description: "On the Raspberry Pi: journalctl -u mosp -n 100"
+      render: text

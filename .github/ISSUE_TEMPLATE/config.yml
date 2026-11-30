@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Documentation / Dokumentation
+    url: https://michaelmunz.github.io/mosp_controller/
+    about: Installation, first drive, writing nodes / Installation, erste Fahrt, eigene Nodes
+  - name: Questions / Fragen
+    url: https://github.com/michaelmunz/mosp_controller/discussions
+    about: Questions about using the MOSP - please ask here, not as issue / Fragen zur Nutzung - bitte hier, nicht als Issue

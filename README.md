@@ -45,3 +45,7 @@ uv run --group docs sphinx-build -W -b html docs docs/_build/html   # build the 
 ```
 
 See the [developer guide](https://michaelmunz.github.io/mosp_controller/guide/development.html).
+
+## License
+
+Apache License 2.0, see [LICENSE](LICENSE).

@@ -57,7 +57,7 @@ On every push and pull request, GitHub Actions run:
   up to date, unit and integration tests on Linux with Python 3.11 and 3.13 (Raspberry Pi OS
   Bookworm and Trixie) against a Mosquitto broker, unit tests on Windows
 - **Docs** (`.github/workflows/docs.yml`): builds this documentation (warnings are errors) and
-  publishes it on GitHub Pages on every push to `master`
+  publishes it on GitHub Pages on every push to `main`
 
 ## Documentation
 

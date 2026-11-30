@@ -1,0 +1,22 @@
+name: Feature request / Vorschlag
+description: An idea for a new feature or an improvement / Eine Idee für eine Erweiterung oder Verbesserung
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you want to achieve? / Was möchtest du erreichen?
+      description: The problem or use case, not yet the solution / Das Problem oder der Anwendungsfall, noch nicht die Lösung
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution / Vorgeschlagene Lösung
+      description: E.g. a new node, a new topic, a new sensor / Z. B. ein neuer Node, ein neues Topic, ein neuer Sensor
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives / Alternativen

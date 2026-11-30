@@ -1,0 +1,15 @@
+# Dependabot: keeps the GitHub Actions used by the workflows up to date (weekly pull request).
+#
+# Python dependencies are deliberately NOT updated automatically: the Raspberry Pi Zero W (armv6)
+# needs prebuilt packages from piwheels.org, which are often available only days after a release.
+# Update them manually with "uv lock --upgrade", then check that piwheels has them for armv6.
+
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
