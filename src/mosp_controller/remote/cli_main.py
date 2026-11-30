@@ -111,7 +111,8 @@ def main(loglevel, config_filename: str = config.REMOTE_CONFIG_FILE, platform_id
             send_heartbeat(True)
 
     send_heartbeat(True)
-    threading.Thread(target=heartbeat_loop, daemon=True).start()
+    heartbeat_thread = threading.Thread(target=heartbeat_loop, daemon=True)
+    heartbeat_thread.start()
 
     do_loop = True
     while do_loop:
@@ -149,6 +150,9 @@ def main(loglevel, config_filename: str = config.REMOTE_CONFIG_FILE, platform_id
 
     logger.info("Exiting remote controller...")
     stop_heartbeat.set()
+    # Wait for the heartbeat thread first: otherwise a heartbeat it is just sending could arrive
+    # after the sign-off, arm the watchdog again and trigger an emergency stop 1 s later.
+    heartbeat_thread.join()
     send_heartbeat(False)  # sign off: no emergency stop
     bus.disconnect()
 

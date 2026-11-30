@@ -122,6 +122,8 @@ class FakePaho:
         self.unsubscribed: typing.List[str] = []
         self.published: typing.List[typing.Tuple[str, str, bool]] = []
         self.will: typing.Optional[typing.Tuple[str, str, bool]] = None
+        self.on_disconnect: typing.Optional[typing.Callable] = None
+        self.events: typing.List[str] = []
         self.disconnected = False
 
     def subscribe(self, topic: str) -> None:
@@ -143,10 +145,13 @@ class FakePaho:
         pass
 
     def loop_stop(self) -> None:
-        pass
+        self.events.append("loop_stop")
 
     def disconnect(self) -> None:
         self.disconnected = True
+        # like paho: report the closed connection via the on_disconnect callback
+        if self.on_disconnect is not None:
+            self.on_disconnect(None, None, None, ReasonCode(), None)
 
 
 class ReasonCode:
@@ -300,6 +305,7 @@ def test_mqtt_bus_online_state_and_last_will():
 
     bus = MqttBus("localhost", 1883, client_id="test", online_topic="mosp/a/state/online")
     fake = FakePaho()
+    fake.on_disconnect = bus._on_disconnect
     bus.client = fake  # type: ignore[assignment]
 
     bus.connect()
@@ -354,3 +360,24 @@ def test_subscribe_uses_declared_message_type():
     bus.publish(topics.ULTRASONIC, ultrasonic(77))
 
     assert [m.dist_mm for m in received] == [77]
+
+
+def test_mqtt_bus_disconnect_waits_until_queued_messages_are_sent():
+    """paho may only queue a message; the network thread must not be stopped before the connection
+    is closed (on_disconnect), otherwise e.g. the final heartbeat sign-off is lost."""
+    import threading
+
+    bus, fake = make_mqtt_bus()
+    bus._on_connect(None, None, None, ReasonCode(), None)
+
+    def disconnect_later() -> None:
+        # paho closes the connection asynchronously, after the queued messages were written
+        fake.disconnected = True
+        threading.Timer(
+            0.2, lambda: (fake.events.append("on_disconnect"), bus._on_disconnect(None, None, None, ReasonCode(), None))
+        ).start()
+
+    fake.disconnect = disconnect_later  # type: ignore[method-assign]
+    bus.disconnect()
+
+    assert fake.events == ["on_disconnect", "loop_stop"]

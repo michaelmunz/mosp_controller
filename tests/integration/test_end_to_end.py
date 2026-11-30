@@ -25,8 +25,10 @@ import paho.mqtt.client as mqtt
 import pytest
 
 from mosp_controller.config import RemoteConfiguration
+from mosp_controller.core.mqtt_bus import MqttBus
 from mosp_controller.mqtt.mqtt_data import (
     AutonomousModeCommand,
+    EmergencyStopCommand,
     EmergencyStopState,
     Heartbeat,
     MOSPConfiguration,
@@ -167,6 +169,29 @@ def controller(tmp_path_factory: pytest.TempPathFactory, platform_id: str) -> ty
         cleanup.disconnect()
 
 
+@pytest.fixture(scope="module")
+def operator(controller: Controller) -> typing.Iterator[MqttBus]:
+    """A connection to the broker used by the test setup itself."""
+    host, port = broker_address()
+    bus = MqttBus(host, port, client_id=f"test-operator-{uuid.uuid4().hex[:6]}")
+    bus.connect()
+    assert bus.wait_until_connected(TIMEOUT_S), "test operator could not connect to the broker"
+    yield bus
+    bus.disconnect()
+
+
+@pytest.fixture(autouse=True)
+def platform_released(request: pytest.FixtureRequest) -> None:
+    """Every test starts with a released platform, so a failing test does not make the following ones
+    fail as well (an emergency stop is latching)."""
+    if "controller" not in request.fixturenames:
+        return
+    bus: MqttBus = request.getfixturevalue("operator")
+    topics = Topics(request.getfixturevalue("platform_id"))
+    bus.publish(topics.EMERGENCY_STOP, EmergencyStopCommand(timestamp=1, reason="test setup", active=False))
+    time.sleep(0.2)
+
+
 @pytest.fixture
 def gui_client(remote_config_file: pathlib.Path) -> typing.Iterator[typing.Tuple[GuiControllerClient, "queue.Queue"]]:
     data_queue: "queue.Queue[typing.Tuple[str, MQTTData]]" = queue.Queue()
@@ -261,6 +286,10 @@ def test_cli_with_id(controller: Controller, remote_config_file: pathlib.Path, p
 
     assert result.returncode == 0, result.stdout + result.stderr
     assert controller.wait_for_pwm(21, "motor_left"), result.stdout + result.stderr
+
+    # the CLI signed off when exiting: its heartbeat watchdog must not stop the platform afterwards
+    time.sleep(1.5)
+    assert not controller.log_contains("heartbeat lost: cli-"), controller.output()[-3000:]
 
 
 def test_cli_selection_list(controller: Controller, remote_config_file: pathlib.Path, platform_id: str):

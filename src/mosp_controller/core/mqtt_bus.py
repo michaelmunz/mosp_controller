@@ -44,6 +44,8 @@ class MqttBus:
         self.logger = logging.getLogger(f"MqttBus<{client_id}>")
         self._subscriptions = Subscriptions(self.logger)
         self._connected = threading.Event()
+        # set by paho when the connection is closed, see disconnect()
+        self._disconnected = threading.Event()
         # retained messages published before the connection was established: topic -> payload
         self._pending_retained: typing.Dict[str, str] = {}
         self._lock = threading.Lock()
@@ -72,12 +74,23 @@ class MqttBus:
     def is_connected(self) -> bool:
         return self._connected.is_set()
 
-    def disconnect(self) -> None:
-        """Disconnect. Messages published before are still sent (disconnect() before loop_stop())."""
-        if self.online_topic is not None and self.is_connected():
+    def disconnect(self, timeout: float = 2.0) -> None:
+        """Disconnect. Messages published before (e.g. a final motor stop or heartbeat sign-off) are
+        still sent.
+
+        paho does not always write a message immediately - if its network thread is busy, the message
+        is only queued. Stopping the network thread (loop_stop) right after disconnect() could therefore
+        drop queued messages. So we wait until paho reports the closed connection (on_disconnect),
+        which happens after everything queued before was sent.
+        """
+        was_connected = self.is_connected()
+        if self.online_topic is not None and was_connected:
             # a clean disconnect does not trigger the last will: report offline ourselves
             self.client.publish(self.online_topic, self._online_payload(False), qos=1, retain=True)
+        self._disconnected.clear()
         self.client.disconnect()
+        if was_connected and not self._disconnected.wait(timeout):
+            self.logger.warning("Disconnect not confirmed in time, queued messages may be lost")
         self.client.loop_stop()
 
     # --- MessageBus ---------------------------------------------------------------------------
@@ -136,6 +149,7 @@ class MqttBus:
 
     def _on_disconnect(self, client, userdata, flags, reason_code, properties) -> None:
         self._connected.clear()
+        self._disconnected.set()
         if reason_code.is_failure:
             self.logger.warning(f"Connection to MQTT broker lost ({reason_code}), reconnecting ...")
 
