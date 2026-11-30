@@ -1,3 +1,5 @@
+"""Start of the GUI: command `mosp-gui`."""
+
 import argparse
 import logging
 
@@ -6,6 +8,7 @@ from mosp_controller.remote.gui.app import GuiApp
 
 
 def main(loglevel, config_filename):
+    """Start the GUI and run it until the window is closed."""
     logging.basicConfig(level=loglevel)
     logger = logging.getLogger(__name__)
     logger.debug("Starting GUI controller...")

@@ -1,12 +1,11 @@
+"""Configuration files: config.ini (+ config_local.ini) on the Raspberry Pi, config_remote.ini on the PC."""
+
 import configparser
 import os
 from typing import List, Optional
 
 from .platform_id import validate_platform_id
 
-
-global CONFIG
-CONFIG = None
 
 # default configuration files, located in the subdirectory cfg of this package
 CONFIG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cfg")
@@ -33,15 +32,14 @@ def _check_file_exists(filename: str) -> None:
 class Configuration:
     """Configuration of the controller on the Raspberry Pi (config.ini + config_local.ini).
 
-    The loaded configuration is available as global config.CONFIG.
+    main() loads it once and passes the values to the parts that need them.
     """
 
     platform_id: str
     serial_port: str | None
-    baud_rate: int | None
-    mqtt_host: str | None
-    mqtt_port: int | None
-    tof_to_cm_scaling: int
+    baud_rate: int
+    mqtt_host: str
+    mqtt_port: int
     max_pwm: int
     wheel_base_mm: int
     wheel_diameter_mm: int
@@ -66,11 +64,10 @@ class Configuration:
 
         self.platform_id = self._read_platform_id(config, files)
         self.serial_port = config.get("SERIAL", "port", fallback=None)
-        self.baud_rate = config.getint("SERIAL", "baud_rate", fallback=None)
-        self.mqtt_host = config.get("MQTT", "host", fallback=None)
-        self.mqtt_port = config.getint("MQTT", "port", fallback=None)
-        # time of flight of the ultrasonic signal per cm distance (there and back) in us
-        self.tof_to_cm_scaling = config.getint("SENSORS", "tof_to_cm_scaling", fallback=58)
+        self.baud_rate = config.getint("SERIAL", "baud_rate", fallback=115200)
+        # the broker runs on the Raspberry Pi itself by default
+        self.mqtt_host = config.get("MQTT", "host", fallback="localhost")
+        self.mqtt_port = config.getint("MQTT", "port", fallback=1883)
         self.max_pwm = config.getint("PLATFORM", "max_pwm", fallback=127)
         if not 1 <= self.max_pwm <= 127:
             # 127 is the largest PWM of the serial protocol, see MotorCommand.MAX_PWM
@@ -85,9 +82,6 @@ class Configuration:
         nodes = config.get("NODES", "run", fallback="obstacle_detector, obstacle_avoidance")
         self.nodes = [name.strip() for name in nodes.split(",") if name.strip()]
 
-        global CONFIG
-        CONFIG = self
-
     @staticmethod
     def _read_platform_id(config: configparser.ConfigParser, files: List[str]) -> str:
         """Read the required entry platform_id from section [MOSP]."""
@@ -101,12 +95,6 @@ class Configuration:
             return validate_platform_id(platform_id)
         except ValueError as e:
             raise ConfigurationError(f"{e} (in {', '.join(files)})") from e
-
-    @staticmethod
-    def load_from_file(filename: str, local_filename: Optional[str] = None) -> "Configuration":
-        global CONFIG
-        CONFIG = Configuration(filename, local_filename)
-        return CONFIG
 
 
 class RemoteConfiguration:

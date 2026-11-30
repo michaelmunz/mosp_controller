@@ -148,7 +148,6 @@ def controller(tmp_path_factory: pytest.TempPathFactory, platform_id: str) -> ty
         f"[MOSP]\nplatform_id = {platform_id}\n"
         "[SERIAL]\nport =\n"  # no serial interface
         f"[MQTT]\nhost = {host}\nport = {port}\n"
-        "[SENSORS]\ntof_to_cm_scaling = 58\n"
         "[PLATFORM]\nwheel_diameter_mm = 65\nwheel_base_mm = 130\nmax_pwm = 100\n",
         encoding="utf-8",
     )
@@ -488,7 +487,15 @@ def test_lost_heartbeat_stops_platform(controller: Controller, gui_client, platf
         assert not controller.wrote_pwm(33)
     finally:
         client.send_emergency_stop("manual_release", active=False)
-        time.sleep(0.5)
 
-    client.send_motor(34, 34)
-    assert controller.wait_for_pwm(34, "motor_left"), "motors still locked after release"
+    released = wait_for_message(
+        data_queue, lambda topic, data: isinstance(data, EmergencyStopState) and not data.active
+    )
+    assert released is not None, "no release:\n" + controller.output()[-3000:]
+
+    # like the GUI, send the command repeatedly: the release may reach the bridge a bit later than the GUI
+    def drive_and_check() -> bool:
+        client.send_motor(34, 34)
+        return controller.wait_for_pwm(34, "motor_left", timeout=0.3)
+
+    assert wait_until(drive_and_check, TIMEOUT_S), "motors still locked after release"

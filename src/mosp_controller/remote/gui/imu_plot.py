@@ -1,3 +1,5 @@
+"""GUI panel that plots the acceleration measured by the IMU."""
+
 from collections import deque
 from tkinter import ttk
 import tkinter as tk
@@ -52,7 +54,7 @@ class IMUPanel(ttk.Frame):
         self._dirty = False
         self.after(REDRAW_INTERVAL_MS, self._redraw_tick)
 
-    def update(self, data: IMUData) -> None:
+    def show(self, data: IMUData) -> None:
         self._ax_var.set(f"ax: {data.ax}")
         self._ay_var.set(f"ay: {data.ay}")
         self._az_var.set(f"az: {data.az}")

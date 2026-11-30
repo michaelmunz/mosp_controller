@@ -1,13 +1,15 @@
+"""Serial interface (UART) to the microcontroller: reads, decodes and dispatches frames, writes frames."""
+
 from threading import Lock, Thread
 from typing import Protocol
 import serial
 from .cobs import calculate_checksum, cobs_decode, cobs_encode, verify_checksum
 from .. import utils as utils
 
-from .. import config as config
-
 
 class SerialClient(Protocol):
+    """Receiver of frames of the serial interface, e.g. the serial bridge."""
+
     def get_client_id(self) -> str:
         """Return a unique client ID for this client."""
         ...
@@ -18,14 +20,21 @@ class SerialClient(Protocol):
 
 
 class SerialInterface:
-    def __init__(self, timeout: float):
+    """Reads frames from the serial port in a thread and passes them to the client registered for their code."""
+
+    def __init__(self, port: str | None, baudrate: int, timeout: float):
+        """Open the serial port, if one is configured.
+
+        Args:
+            port: serial port, e.g. /dev/serial0; None or "": no serial interface (testing on a PC)
+            baudrate: baud rate of the serial port
+            timeout: read timeout in s
+        """
         self.logger = utils.get_logger(self)
-        port = config.CONFIG.serial_port
         if port is None or port == "":
             self.ser = None
             self.logger.warning("No serial port specified in config. Serial interface will not be initialized.")
         else:
-            baudrate = config.CONFIG.baud_rate
             self.logger.debug(
                 f"Initializing serial interface on port {port} with baudrate {baudrate} and timeout {timeout}..."
             )
@@ -33,7 +42,7 @@ class SerialInterface:
             self.ser = serial.Serial(port=port, baudrate=baudrate, timeout=timeout)
 
         self.buffer = bytearray()
-        self.clients = {}
+        self.clients: dict[int, SerialClient] = {}  # code -> client
         self._write_lock = Lock()
 
         self.continue_reading = True
@@ -43,9 +52,7 @@ class SerialInterface:
         self.continue_reading = False
 
     def register_client(self, client: SerialClient, code: int) -> None:
-        """
-        Register a client to receive data from the serial interface.
-        """
+        """Register a client to receive data from the serial interface."""
         self.logger.debug(f"Registering client with id {client.get_client_id()}...")
         self.clients[code] = client
 
@@ -97,7 +104,7 @@ class SerialInterface:
             if byte == b"\x00":
                 if buffer:
                     try:
-                        decoded = cobs_decode(buffer)
+                        decoded = cobs_decode(bytes(buffer))
                         code = int.from_bytes(decoded[0:2], "little", signed=False)
 
                         checksum = int.from_bytes(decoded[-1:], "little", signed=False)

@@ -65,7 +65,8 @@ class DriveNode(Node):
         max_pwm: int,
         max_wheel_rpm: int,
     ):
-        """
+        """Create the node.
+
         Args:
             bus: message bus to communicate with other nodes
             topics: topics of the platform this node belongs to

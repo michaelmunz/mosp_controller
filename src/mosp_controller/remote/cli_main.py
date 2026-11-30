@@ -41,6 +41,7 @@ class PlatformDirectory:
 
 
 def show_sensor_data(topic: str, message: mqqtd.MQTTData) -> None:
+    """Log received sensor data (debug level)."""
     if isinstance(message, mqqtd.SensorData):
         logger.debug(f"Received sensor data: {message.message_type} with timestamp {message.timestamp} from {topic}")
 
@@ -60,6 +61,7 @@ def select_platform(platforms: typing.List[str]) -> typing.Optional[str]:
 
 
 def main(loglevel, config_filename: str = config.REMOTE_CONFIG_FILE, platform_id: typing.Optional[str] = None):
+    """Run the command line client: select a MOSP, then read commands from the keyboard."""
     logging.basicConfig(level=loglevel)
 
     remote_config = config.RemoteConfiguration(config_filename)
@@ -148,7 +150,7 @@ def main(loglevel, config_filename: str = config.REMOTE_CONFIG_FILE, platform_id
             request = mqqtd.EmergencyStopCommand(
                 timestamp=utils.get_current_timestamp(), reason="manual" if active else "manual_release", active=active
             )
-            bus.publish(topics.EMERGENCY_STOP, request)
+            bus.publish(topics.EMERGENCY_STOP, request, qos=1)  # safety message: acknowledged by the broker
 
     logger.info("Exiting remote controller...")
     stop_heartbeat.set()

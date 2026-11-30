@@ -26,7 +26,8 @@ class PlatformNode(Node):
     node_name = "platform"
 
     def __init__(self, bus: MessageBus, topics: Topics, frequency_hz: int = 120):
-        """
+        """Create the node.
+
         Args:
             bus: message bus to communicate with other nodes
             topics: topics of the platform this node belongs to

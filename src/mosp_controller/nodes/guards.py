@@ -23,9 +23,9 @@ class CommandGuard:
     """Base class of all guards, see module documentation."""
 
     def start(self, bridge: "SerialBridge") -> None:
-        """Subscribe to the states that configure the guard, e.g. with
-        ``bridge.subscribe(bridge.topics.EMERGENCY_STOP_STATE, self.on_state, EmergencyStopState)``.
-        Does nothing by default.
+        """Subscribe to the states that configure the guard. Does nothing by default.
+
+        Example: ``bridge.subscribe(bridge.topics.EMERGENCY_STOP_STATE, self.on_state, EmergencyStopState)``
         """
 
     def allows(self, actuator: Actuator, command: ControlCommand) -> bool:

@@ -38,6 +38,9 @@ jobs:
       - name: Check formatting (run "uv run ruff format" otherwise)
         run: uv run --locked ruff format --check
 
+      - name: Type checking with mypy
+        run: uv run --locked mypy
+
       - name: Check that uv.lock matches pyproject.toml
         run: uv lock --check
 

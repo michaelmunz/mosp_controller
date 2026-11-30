@@ -19,7 +19,8 @@ class ObstacleDetector(Node):
     node_name = "obstacle_detector"
 
     def __init__(self, bus: MessageBus, topics: Topics, threshold_mm: int = 400):
-        """
+        """Create the node.
+
         Args:
             bus: message bus to communicate with other nodes
             topics: topics of the platform this node belongs to

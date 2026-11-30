@@ -36,6 +36,7 @@ def cell(text: str) -> str:
 
 
 def write(path: pathlib.Path, content: str) -> None:
+    """Write a generated page, only if its content changed."""
     path.parent.mkdir(parents=True, exist_ok=True)
     # only write if changed: Sphinx would otherwise rebuild everything on every build
     if not path.exists() or path.read_text(encoding="utf-8") != content:
@@ -53,6 +54,7 @@ def topic_pattern(attribute: str) -> str:
 
 
 def topics_page() -> str:
+    """Page with all MQTT topics (from TOPIC_TABLE)."""
     from mosp_controller.topics import TOPIC_TABLE
 
     lines = [
@@ -76,12 +78,14 @@ def topics_page() -> str:
 
 
 def type_name(annotation: typing.Any) -> str:
+    """Readable name of a type annotation."""
     if isinstance(annotation, type):
         return annotation.__name__
     return str(annotation).replace("typing.", "")
 
 
 def messages_page() -> str:
+    """Page with all message classes and their fields."""
     from mosp_controller.mqtt.mqtt_data import MQTTData
 
     lines = [
@@ -116,6 +120,7 @@ def messages_page() -> str:
 
 
 def protocol_page() -> str:
+    """Page with the sensors and actuators of the serial protocol."""
     from mosp_controller.protocol import ACTUATORS, SENSORS
 
     lines = [
@@ -147,6 +152,7 @@ def protocol_page() -> str:
 
 
 def nodes_page() -> str:
+    """Page with all nodes."""
     from mosp_controller.nodes import NODES
     from mosp_controller.nodes.drive import DriveNode
     from mosp_controller.nodes.platform_node import PlatformNode
@@ -238,6 +244,7 @@ def api_page(name: str, module: typing.Any) -> str:
 
 
 def api_pages(output: pathlib.Path) -> None:
+    """API reference pages of all modules (autosummary)."""
     import mosp_controller
 
     modules = sorted(

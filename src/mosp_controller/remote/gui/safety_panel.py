@@ -1,3 +1,5 @@
+"""GUI panels for the emergency stop and the obstacle avoidance."""
+
 import time
 import tkinter as tk
 from tkinter import ttk

@@ -1,3 +1,5 @@
+"""Joystick widget of the GUI: drag the knob to drive."""
+
 import math
 import tkinter as tk
 import typing

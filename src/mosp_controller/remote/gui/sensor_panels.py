@@ -1,3 +1,5 @@
+"""GUI panels that show wheel speeds and ultrasonic distance."""
+
 import tkinter as tk
 from tkinter import ttk
 
@@ -17,7 +19,7 @@ class RotationDisplay(ttk.Frame):
         self._bar = ttk.Progressbar(self, orient="horizontal", length=160, maximum=max_rpm)
         self._bar.pack(fill="x")
 
-    def update(self, data: RotationData) -> None:
+    def show(self, data: RotationData) -> None:
         self._value_var.set(f"{data.rpm} rpm")
         self._bar["value"] = min(data.rpm, self._max_rpm)
 
@@ -34,6 +36,6 @@ class UltrasonicDisplay(ttk.Frame):
         ttk.Label(self, textvariable=self._us_var, font=("TkDefaultFont", 12, "bold")).pack(anchor="w")
         ttk.Label(self, textvariable=self._cm_var).pack(anchor="w")
 
-    def update(self, data: UltrasonicData) -> None:
+    def show(self, data: UltrasonicData) -> None:
         self._us_var.set(f"{data.tof_us} µs")
         self._cm_var.set(f"≈ {data.dist_mm} mm")

@@ -23,12 +23,11 @@ def write(path: pathlib.Path, content: str) -> str:
 def test_platform_id_from_config_file(tmp_path: pathlib.Path):
     filename = write(tmp_path / "config.ini", BASE_CONFIG + "\n[MOSP]\nplatform_id = mosp01\n")
 
-    configuration = Configuration.load_from_file(filename)
+    configuration = Configuration(filename)
 
     assert configuration.platform_id == "mosp01"
     assert configuration.mqtt_host == "localhost"
     assert configuration.max_pwm == 127
-    assert config.CONFIG is configuration
 
 
 def test_local_config_overrides_config_file(tmp_path: pathlib.Path):
@@ -98,13 +97,6 @@ def test_remote_config_default_port(tmp_path: pathlib.Path):
     filename = write(tmp_path / "config_remote.ini", "[MQTT]\nhost = 192.168.1.10\n")
 
     assert RemoteConfiguration(filename).mqtt_port == 1883
-
-
-def test_remote_config_does_not_change_global_config(tmp_path: pathlib.Path):
-    config.CONFIG = None
-    RemoteConfiguration(write(tmp_path / "config_remote.ini", "[MQTT]\nhost = 192.168.1.10\n"))
-
-    assert config.CONFIG is None
 
 
 @pytest.mark.parametrize("content", ["[MQTT]\nport = 1883\n", "[MQTT]\nhost =\n", ""])

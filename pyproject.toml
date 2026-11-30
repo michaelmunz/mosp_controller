@@ -11,18 +11,18 @@ dependencies = [
     "paho-mqtt>=2.1,<3",
     "pydantic>=2.11,<3",
     "pyserial>=3.5",
-    # used by main.py on Windows to start a dockerized mosquitto broker
-    "docker>=7.1; sys_platform == 'win32'",
 ]
 
 [dependency-groups]
 # remote GUI (runs on the PC, not needed on the Raspberry Pi)
 gui = ["matplotlib>=3.9"]
 dev = [
+    "mypy>=2.4.1",
     "pre-commit>=4.6.2",
     "pytest>=8",
     "pytest-github-actions-annotate-failures>=0.4.2",
     "ruff>=0.17.6",
+    "types-pyserial>=3.5.0.20261122",
 ]
 docs = [
     "autodoc-pydantic>=2.2.0",
@@ -58,11 +58,29 @@ markers = [
     "integration: needs a running MQTT broker, set MOSP_TEST_BROKER=host:port (skipped otherwise)",
 ]
 
+[tool.mypy]
+# type checking: uv run mypy
+files = ["src"]
+check_untyped_defs = true
+
 [tool.ruff]
 target-version = "py311"
 line-length = 120
 
 [tool.ruff.lint]
-# Start with rules that find real errors (pyflakes, pycodestyle errors, bugbear).
+# Rules that find real errors (pyflakes, pycodestyle errors, bugbear) and docstrings (D).
 # More rules (e.g. import sorting "I", pyupgrade "UP") can be enabled step by step.
-select = ["E4", "E7", "E9", "F", "B"]
+select = ["E4", "E7", "E9", "F", "B", "D"]
+ignore = [
+    "D102",  # public methods: not every method needs a docstring (e.g. start(), on_ultrasonic())
+    "D105",  # magic methods like __repr__
+    "D107",  # __init__: the arguments may also be documented in the class docstring
+    "D415",  # summary line without a period
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D"]
+"docs/**" = ["D"]

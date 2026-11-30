@@ -28,10 +28,13 @@ class InMemoryBus:
         self._retained: typing.Dict[str, str] = {}
         # all published messages in order: (topic, message), for assertions in tests
         self.published: typing.List[typing.Tuple[str, MQTTData]] = []
+        # QoS of the last message per topic, for assertions in tests (delivery is always reliable here)
+        self.qos: typing.Dict[str, int] = {}
 
-    def publish(self, topic: str, message: MQTTData, retain: bool = False) -> None:
+    def publish(self, topic: str, message: MQTTData, retain: bool = False, qos: int = 0) -> None:
         payload = message.to_json()  # like MqttBus: the message must be serializable
         self.published.append((topic, MQTTData.from_json(payload)))
+        self.qos[topic] = qos
         if retain:
             self._retained[topic] = payload
         for handler in self._subscriptions.matching_handlers(topic):

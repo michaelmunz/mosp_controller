@@ -9,6 +9,10 @@ uv sync                          # runtime + GUI + development tools
 uv run pre-commit install        # once per clone, see below
 ```
 
+To run the controller on a Windows PC (without microcontroller), an MQTT broker is needed. Start
+Mosquitto in Docker with `start_broker.bat`, then `uv run mosp-controller`. The controller checks
+that the broker runs and stops with an error message if Docker or the broker is not running.
+
 The project uses [uv](https://docs.astral.sh/uv/). Dependencies are declared in `pyproject.toml`,
 exact versions are pinned in `uv.lock`. To add a dependency use `uv add <package>`
 (`uv add --group gui <package>` for packages only needed by the GUI).
@@ -37,6 +41,9 @@ scripts/                 check.py (local CI checks), gen_docs.py (generated docu
 ```
 
 ## Before committing and pushing
+
+Code style: ruff checks errors and docstrings (Google style, required for modules, classes and
+public functions), mypy checks the type annotations (`uv run mypy`).
 
 The **pre-commit hooks** run ruff (lint + format) and a few file checks on every `git commit`. A
 commit with errors is stopped; formatting is fixed directly - check the changes and commit again.

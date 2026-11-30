@@ -8,7 +8,8 @@ from ..mqtt.mqtt_data import MotorCommand
 def stop_motors(node: Node, retain: bool = False) -> None:
     """Send PWM 0 to both motors.
 
-    Sent twice: a single frame lost on the serial line must not leave a motor running.
+    Sent with QoS 1 (acknowledged by the broker) and twice: a single frame lost on the serial line
+    must not leave a motor running.
     Send the state that causes the stop (e.g. state/emergency_stop) BEFORE calling this function:
     then the guards of the serial bridge already drop other motor commands when the stop arrives.
 
@@ -19,5 +20,5 @@ def stop_motors(node: Node, retain: bool = False) -> None:
     """
     stop = MotorCommand(timestamp=utils.get_current_timestamp(), pwm=0)
     for _ in range(2):
-        node.publish(node.topics.MOTOR_LEFT, stop, retain=retain)
-        node.publish(node.topics.MOTOR_RIGHT, stop, retain=retain)
+        node.publish(node.topics.MOTOR_LEFT, stop, retain=retain, qos=1)
+        node.publish(node.topics.MOTOR_RIGHT, stop, retain=retain, qos=1)

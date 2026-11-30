@@ -248,3 +248,10 @@ def test_release_sends_no_motor_commands(safety: SafetyNode, bus: InMemoryBus, t
     bus.publish(topics.EMERGENCY_STOP, EmergencyStopCommand(timestamp=2, active=False, reason="release"))
 
     assert len(motor_pwms(bus, topics)) == count
+
+
+def test_safety_messages_use_qos_1(safety: SafetyNode, bus: InMemoryBus, topics: Topics):
+    request(bus, topics, True, "test")
+
+    assert bus.qos[topics.EMERGENCY_STOP_STATE] == 1
+    assert bus.qos[topics.MOTOR_LEFT] == bus.qos[topics.MOTOR_RIGHT] == 1

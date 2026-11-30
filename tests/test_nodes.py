@@ -116,6 +116,7 @@ def test_avoidance_blocks_forward_in_avoid_mode(bus: InMemoryBus, topics: Topics
     # stopped once when blocking: PWM 0 to both motors, twice
     assert [m.pwm for m in bus.messages(topics.MOTOR_LEFT)] == [0, 0]  # type: ignore[attr-defined]
     assert [m.pwm for m in bus.messages(topics.MOTOR_RIGHT)] == [0, 0]  # type: ignore[attr-defined]
+    assert bus.qos[topics.FORWARD_BLOCKED] == 1  # safety message
 
 
 def test_avoidance_triggers_no_emergency_stop(bus: InMemoryBus, topics: Topics):

@@ -1,3 +1,5 @@
+"""Slider widget of the GUI: set the PWM of each motor directly."""
+
 import tkinter as tk
 from tkinter import ttk
 import typing

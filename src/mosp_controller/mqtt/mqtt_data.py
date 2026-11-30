@@ -1,8 +1,14 @@
+"""Messages sent via MQTT, as pydantic classes.
+
+Every message is sent as JSON; the field "type" contains the class name, so the receiver can create
+an object of the right class (MQTTData.from_json). Sensor data and commands for the microcontroller
+also convert from and to the frames of the serial protocol (from_bytes, to_bytes).
+"""
+
 import json
 from typing import Any, ClassVar, Dict, Type, TypeVar, Union
 
 from pydantic import BaseModel, ConfigDict, Field, SerializerFunctionWrapHandler, ValidationError, model_serializer
-from .. import config as config
 
 
 class MessageDecodeError(ValueError):
@@ -62,7 +68,7 @@ class MQTTData(BaseModel):
         return self.model_dump_json()
 
     @classmethod
-    def from_json(cls: Type[T], json_str: Union[str, bytes]) -> T:
+    def from_json(cls: Type[T], json_str: Union[str, bytes, bytearray]) -> T:
         """Create a message from a JSON payload.
 
         The class is selected by the "type" field. If called on a subclass, e.g.
@@ -267,8 +273,9 @@ class EmergencyStopState(MQTTData):
 
 
 class ForwardBlockedState(MQTTData):
-    """Whether driving forward is blocked by an obstacle, published retained by the obstacle avoidance
-    on state/forward_blocked. The MotorGuard of the serial bridge drops forward motor commands while
+    """Whether driving forward is blocked by an obstacle.
+
+    Published retained by the obstacle avoidance on state/forward_blocked. The MotorGuard of the serial bridge drops forward motor commands while
     blocked, stopping and driving backwards are still possible.
 
     Attributes:
@@ -282,8 +289,9 @@ class ForwardBlockedState(MQTTData):
 
 
 class Heartbeat(MQTTData):
-    """Sign of life of an operator (GUI, CLI) that controls the platform, sent periodically on
-    cmd/platform/heartbeat. If the heartbeats of an operator stop, the safety node stops the platform.
+    """Sign of life of an operator (GUI, CLI) that controls the platform.
+
+    Sent periodically on cmd/platform/heartbeat. If the heartbeats of an operator stop, the safety node stops the platform.
 
     Attributes:
         client_id: unique id of the operator
@@ -378,6 +386,10 @@ class UltrasonicData(SensorData):
         dist_mm: distance in mm, calculated from tof_us
     """
 
+    # time of flight per cm distance: the signal travels there and back (2 cm) with the speed of
+    # sound (343 m/s at 20 °C) - 2 cm / 343 m/s = 58 us
+    US_PER_CM: ClassVar[int] = 58
+
     tof_us: int
     dist_mm: int  # distance in mm, calculated from tof_us
 
@@ -386,15 +398,12 @@ class UltrasonicData(SensorData):
         code = int.from_bytes(bytes_data[0:2], "little", signed=False)
         timestamp = int.from_bytes(bytes_data[2:6], "little", signed=False)
         tof_us = int.from_bytes(bytes_data[6:10], "little", signed=False)
-        # time of flight per cm (there and back); 58 us/cm if no configuration is loaded (e.g. in tests)
-        scaling = config.CONFIG.tof_to_cm_scaling if config.CONFIG is not None else 58
-        dist_mm = tof_us * 10 // scaling  # convert to mm
+        dist_mm = tof_us * 10 // UltrasonicData.US_PER_CM  # convert to mm
         return UltrasonicData(timestamp=timestamp, tof_us=tof_us, dist_mm=dist_mm, code=code)
 
 
 class ObstacleData(MQTTData):
-    """Data class for obstacle detection data.
-    It contains the distance to the nearest obstacle in millimeters.
+    """Obstacle detected, published by the obstacle detector on event/obstacle.
 
     Attributes:
         distance_mm: The distance to the nearest obstacle in millimeters.

@@ -9,8 +9,7 @@ from .motors import stop_motors
 
 
 class ObstacleAvoidance(Node):
-    """Blocks driving forward while an obstacle is too close - only in the mode "avoid obstacles"
-    of the platform.
+    """Blocks driving forward while an obstacle is too close - only in the mode "avoid obstacles".
 
     - Blocked: when an obstacle closer than threshold_mm is reported.
     - Released: only when a measurement of the ultrasonic sensor shows that the way is clear again,
@@ -35,7 +34,8 @@ class ObstacleAvoidance(Node):
     node_name = "obstacle_avoidance"
 
     def __init__(self, bus: MessageBus, topics: Topics, threshold_mm: int = 200, hysteresis_mm: int = 50):
-        """
+        """Create the node.
+
         Args:
             bus: message bus to communicate with other nodes
             topics: topics of the platform this node belongs to
@@ -88,4 +88,4 @@ class ObstacleAvoidance(Node):
         state = ForwardBlockedState(
             timestamp=utils.get_current_timestamp(), blocked=self.blocked, distance_mm=distance_mm
         )
-        self.publish(self.topics.FORWARD_BLOCKED, state, retain=True)
+        self.publish(self.topics.FORWARD_BLOCKED, state, retain=True, qos=1)

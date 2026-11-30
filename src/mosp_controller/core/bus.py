@@ -26,11 +26,15 @@ MessageHandler = typing.Callable[[str, MQTTData], None]
 class MessageBus(typing.Protocol):
     """Interface of a message bus, see module documentation."""
 
-    def publish(self, topic: str, message: MQTTData, retain: bool = False) -> None:
+    def publish(self, topic: str, message: MQTTData, retain: bool = False, qos: int = 0) -> None:
         """Send a message to all subscribers of the topic.
 
         retain=True: the bus keeps the last message of the topic and delivers it to everyone who
         subscribes later (used for states like the platform mode).
+
+        qos: MQTT quality of service. 0 (default): sent once, may get lost - fine for sensor data and
+        commands that are repeated anyway. 1: the receiver acknowledges, the message is repeated
+        until it is acknowledged - used for safety messages (emergency stop, stops of the motors).
         """
         ...
 

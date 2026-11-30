@@ -1,5 +1,6 @@
 """Node that connects the microcontroller (serial interface) with the message bus."""
 
+import functools
 import typing
 
 from ..core.bus import MessageBus
@@ -52,7 +53,8 @@ class SerialBridge(Node):
         sensors: typing.Sequence[Sensor] = SENSORS,
         actuators: typing.Sequence[Actuator] = ACTUATORS,
     ):
-        """
+        """Create the node.
+
         Args:
             bus: message bus to communicate with other nodes
             topics: topics of the platform this node belongs to
@@ -73,11 +75,11 @@ class SerialBridge(Node):
         for code in self.sensors:
             self.serial.register_client(self, code)
         for actuator in self.actuators:
-            # "actuator=actuator": every lambda keeps its own actuator. Without it, all lambdas would
-            # use the variable of the loop and thus the last actuator (late binding in Python).
+            # partial(self.on_command, actuator) is a function that calls on_command(actuator, command)
+            # with the actuator of this loop pass already filled in
             self.subscribe(
                 getattr(self.topics, actuator.topic),
-                lambda command, actuator=actuator: self.on_command(actuator, command),
+                functools.partial(self.on_command, actuator),
                 actuator.message_type,
             )
 

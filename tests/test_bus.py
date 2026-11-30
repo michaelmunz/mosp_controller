@@ -119,6 +119,8 @@ def test_handler_error_does_not_stop_other_handlers():
 class FakePaho:
     def __init__(self):
         self.subscribed: typing.List[str] = []
+        self.subscribe_qos: typing.List[int] = []
+        self.publish_qos: typing.List[int] = []
         self.unsubscribed: typing.List[str] = []
         self.published: typing.List[typing.Tuple[str, str, bool]] = []
         self.will: typing.Optional[typing.Tuple[str, str, bool]] = None
@@ -126,14 +128,16 @@ class FakePaho:
         self.events: typing.List[str] = []
         self.disconnected = False
 
-    def subscribe(self, topic: str) -> None:
+    def subscribe(self, topic: str, qos: int = 0) -> None:
         self.subscribed.append(topic)
+        self.subscribe_qos.append(qos)
 
     def unsubscribe(self, topic: str) -> None:
         self.unsubscribed.append(topic)
 
     def publish(self, topic: str, payload: str, retain: bool = False, qos: int = 0) -> None:
         self.published.append((topic, payload, retain))
+        self.publish_qos.append(qos)
 
     def will_set(self, topic: str, payload: str, qos: int = 0, retain: bool = False) -> None:
         self.will = (topic, payload, retain)
@@ -235,6 +239,20 @@ def test_mqtt_bus_publish_and_unsubscribe():
 
     assert fake.published == [("t", MotorCommand(timestamp=1, pwm=10).to_json(), True)]
     assert fake.unsubscribed == ["t"]
+
+
+def test_mqtt_bus_qos():
+    """Subscriptions always with QoS 1, publishing with the QoS of the sender - also when sent later."""
+    bus, fake = make_mqtt_bus()
+    _, handler = recorder()
+    bus.subscribe("t", handler)
+    bus.publish("state", MotorCommand(timestamp=1, pwm=0), retain=True, qos=1)  # not connected: sent later
+
+    bus._on_connect(None, None, None, ReasonCode(), None)
+    bus.publish("t", MotorCommand(timestamp=1, pwm=10))
+
+    assert fake.subscribe_qos == [1]
+    assert fake.publish_qos == [1, 0]
 
 
 # --- Node ------------------------------------------------------------------------------------------

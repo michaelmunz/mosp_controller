@@ -12,6 +12,8 @@ Creates the nodes and connects them to one shared MQTT bus:
 import argparse
 import logging
 import os
+import shutil
+import subprocess
 import sys
 import threading
 
@@ -29,52 +31,34 @@ from mosp_controller.protocol import ACTUATORS, SENSORS
 from mosp_controller.serial_interface.serial_interface import SerialInterface
 from mosp_controller.topics import Topics
 
-OS_WINDOWS = False
-USE_DOCKERIZED = False
+OS_WINDOWS = os.name == "nt"
 
 
-if os.name == "nt":
-    OS_WINDOWS = True
-    USE_DOCKERIZED = True
-    import docker
+def check_docker_broker(logger: logging.Logger) -> None:
+    """Windows (development): the MQTT broker runs in Docker. Stop with an error message if it does not.
 
-
-def start_docker_broker(logger: logging.Logger) -> None:
-    """Windows (development): start the mosquitto broker in docker, if it is not running yet."""
-    path_cwd = os.path.abspath(os.getcwd())
-    logger.debug("Starting the mosquitto broker (if not already running)...")
-    try:
-        client = docker.from_env()
-    except docker.errors.DockerException as e:
-        logger.error(f"Error initializing Docker client: {e}")
+    The broker is started with start_broker.bat, not by the controller.
+    """
+    hint = "Start Docker Desktop and then the broker with start_broker.bat (or use --no-docker)."
+    if shutil.which("docker") is None:
+        logger.error(f"Docker is not installed. {hint}")
         sys.exit(1)
-    # get list of running containers with eclipse-mosquitto as base image
-    containers = client.containers.list(filters={"ancestor": "eclipse-mosquitto", "status": "running"})
-    logger.debug(f"Found {len(containers)} running broker(s)...")
-    if containers:
-        logger.debug("Broker is already running...")
-        return
-    logger.debug("Starting broker...")
-    client.containers.run(
-        image="eclipse-mosquitto",
-        volumes=[
-            path_cwd + "/mosquitto/config:/mosquitto/config",
-            path_cwd + "/mosquitto/data:/mosquitto/data",
-            path_cwd + "/mosquitto/log:/mosquitto/log",
-        ],
-        ports={"1883": 1883},
-        remove=True,
-        stdin_open=False,
-        detach=True,
-        name="mqtt_broker",
-    )
+    # images of the running containers, one per line
+    result = subprocess.run(["docker", "ps", "--format", "{{.Image}}"], capture_output=True, text=True)
+    if result.returncode != 0:
+        logger.error(f"Docker is not running. {hint}")
+        sys.exit(1)
+    if not any(image.startswith("eclipse-mosquitto") for image in result.stdout.split()):
+        logger.error("No Mosquitto broker is running in Docker. Start it with start_broker.bat (or use --no-docker).")
+        sys.exit(1)
+    logger.debug("Mosquitto broker is running in Docker")
 
 
-def describe(topics: Topics, nodes: list[Node]) -> MOSPConfiguration:
+def describe(topics: Topics, nodes: list[Node], max_pwm: int) -> MOSPConfiguration:
     """Configuration of this MOSP, published retained for the GUI and other clients."""
     return MOSPConfiguration(
         platform_id=topics.platform_id,
-        max_pwm=config.CONFIG.max_pwm,
+        max_pwm=max_pwm,
         sensors=[
             {"sensor_id": s.name, "topic": getattr(topics, s.topic), "type": s.message_type.__name__} for s in SENSORS
         ],
@@ -87,7 +71,8 @@ def describe(topics: Topics, nodes: list[Node]) -> MOSPConfiguration:
     )
 
 
-def main(loglevel, config_filename: str = config.PLATFORM_CONFIG_FILE, start_broker: bool = USE_DOCKERIZED):
+def main(loglevel, config_filename: str = config.PLATFORM_CONFIG_FILE, check_broker: bool = OS_WINDOWS):
+    """Start the controller: load the configuration, create the nodes and run until Ctrl+C."""
     logging.basicConfig(level=loglevel)
 
     # config_local.ini (written by setup_local.sh) contains the platform_id of this MOSP.
@@ -95,20 +80,20 @@ def main(loglevel, config_filename: str = config.PLATFORM_CONFIG_FILE, start_bro
     local_filename = (
         config.LOCAL_CONFIG_FILE if os.path.abspath(config_filename) == config.PLATFORM_CONFIG_FILE else None
     )
-    cfg = config.Configuration.load_from_file(config_filename, local_filename=local_filename)
+    cfg = config.Configuration(config_filename, local_filename=local_filename)
     topics = Topics(cfg.platform_id)
 
     logger = logging.getLogger(__name__)
     logger.info(f"Starting main controller of MOSP '{topics.platform_id}' (topics: {topics.prefix}/...)")
 
-    if start_broker:
-        start_docker_broker(logger)
+    if check_broker:
+        check_docker_broker(logger)
 
     if OS_WINDOWS:
         cfg.serial_port = None  # for testing without actual serial device
 
     # serial interface for Raspi UART (GPIO RX/TX)
-    serial = SerialInterface(timeout=1)
+    serial = SerialInterface(cfg.serial_port, cfg.baud_rate, timeout=1)
 
     # all nodes share one MQTT connection; state/online tells the GUI whether the controller runs
     bus = MqttBus(
@@ -128,7 +113,7 @@ def main(loglevel, config_filename: str = config.PLATFORM_CONFIG_FILE, start_bro
     # Retained: clients that connect later (e.g. the GUI) receive it as well. It is sent as soon as
     # the connection is established.
     logger.debug(f"Publishing MOSP configuration to MQTT topic '{topics.CONFIGURATION}'...")
-    bus.publish(topics.CONFIGURATION, describe(topics, nodes), retain=True)
+    bus.publish(topics.CONFIGURATION, describe(topics, nodes, cfg.max_pwm), retain=True)
 
     bus.connect()
     serial.start_reading()
@@ -167,12 +152,12 @@ def cli():
     parser.add_argument(
         "--no-docker",
         action="store_true",
-        help="Windows only: do not start the dockerized mosquitto broker (e.g. if a broker is already running)",
+        help="Windows only: do not check that the Mosquitto broker runs in Docker (e.g. another broker is used)",
     )
 
     args = parser.parse_args()
     loglevel = getattr(logging, args.loglevel.upper())
-    main(loglevel=loglevel, config_filename=args.config, start_broker=USE_DOCKERIZED and not args.no_docker)
+    main(loglevel=loglevel, config_filename=args.config, check_broker=OS_WINDOWS and not args.no_docker)
 
 
 if __name__ == "__main__":

@@ -46,7 +46,8 @@ class Node(abc.ABC):
     node_name: typing.ClassVar[str] = "node"
 
     def __init__(self, bus: MessageBus, topics: Topics):
-        """
+        """Create the node.
+
         Args:
             bus: message bus to communicate with other nodes
             topics: topics of the MOSP this node belongs to
@@ -112,9 +113,9 @@ class Node(abc.ABC):
         self.bus.subscribe(topic_filter, receive)
         self._subscriptions.append((topic_filter, receive))
 
-    def publish(self, topic: str, message: MQTTData, retain: bool = False) -> None:
+    def publish(self, topic: str, message: MQTTData, retain: bool = False, qos: int = 0) -> None:
         """Send a message, see MessageBus.publish."""
-        self.bus.publish(topic, message, retain=retain)
+        self.bus.publish(topic, message, retain=retain, qos=qos)
 
     def __repr__(self) -> str:
         return f"{type(self).__name__}(name={self.name!r}, platform_id={self.topics.platform_id!r})"

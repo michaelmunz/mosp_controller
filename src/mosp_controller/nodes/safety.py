@@ -61,8 +61,11 @@ class SafetyNode(Node):
         check_interval_s: float = 0.1,
         clock: typing.Callable[[], float] = time.monotonic,
     ):
-        """
+        """Create the node.
+
         Args:
+            bus: message bus to communicate with other nodes
+            topics: topics of the platform this node belongs to
             heartbeat_timeout_s: stop if an operator's heartbeat is missing for this time
             check_interval_s: how often the heartbeats are checked; 0: not automatically (for tests,
                               call check_heartbeats() instead)
@@ -134,4 +137,4 @@ class SafetyNode(Node):
         state = EmergencyStopState(
             timestamp=utils.get_current_timestamp(), active=self.state == SafetyState.STOPPED, reason=self.reason
         )
-        self.publish(self.topics.EMERGENCY_STOP_STATE, state, retain=True)
+        self.publish(self.topics.EMERGENCY_STOP_STATE, state, retain=True, qos=1)

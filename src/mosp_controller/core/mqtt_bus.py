@@ -11,6 +11,11 @@ from ..mqtt.mqtt_data import MessageDecodeError, MQTTData, OnlineState
 from .bus import MessageHandler, Subscriptions
 
 
+# Subscriptions always use QoS 1. A message is delivered with the lower QoS of sender and
+# subscription - so the sender decides: sensor data stays QoS 0, safety messages arrive with QoS 1.
+SUBSCRIBE_QOS = 1
+
+
 class MqttBus:
     """MessageBus via an MQTT broker. All nodes of a process share one MqttBus, i.e. one connection.
 
@@ -53,7 +58,7 @@ class MqttBus:
         # set by paho when the connection is closed, see disconnect()
         self._disconnected = threading.Event()
         # retained messages published before the connection was established: topic -> payload
-        self._pending_retained: typing.Dict[str, str] = {}
+        self._pending_retained: typing.Dict[str, typing.Tuple[str, int]] = {}  # topic -> (payload, qos)
         self._lock = threading.Lock()
 
         self.client = mqtt.Client(client_id=client_id, callback_api_version=mqtt.CallbackAPIVersion.VERSION2)  # type: ignore
@@ -81,8 +86,9 @@ class MqttBus:
         return self._connected.is_set()
 
     def disconnect(self, timeout: float = 2.0) -> None:
-        """Disconnect. Messages published before (e.g. a final motor stop or heartbeat sign-off) are
-        still sent.
+        """Disconnect from the broker.
+
+        Messages published before (e.g. a final motor stop or heartbeat sign-off) are still sent.
 
         paho does not always write a message immediately - if its network thread is busy, the message
         is only queued. Stopping the network thread (loop_stop) right after disconnect() could therefore
@@ -101,7 +107,7 @@ class MqttBus:
 
     # --- MessageBus ---------------------------------------------------------------------------
 
-    def publish(self, topic: str, message: MQTTData, retain: bool = False) -> None:
+    def publish(self, topic: str, message: MQTTData, retain: bool = False, qos: int = 0) -> None:
         """Publish a message.
 
         Without connection to the broker:
@@ -113,17 +119,17 @@ class MqttBus:
         with self._lock:
             if not self.is_connected():
                 if retain:
-                    self._pending_retained[topic] = payload
+                    self._pending_retained[topic] = (payload, qos)
                     self.logger.debug(f"Not connected, sending later: {topic}")
                 else:
                     self.logger.debug(f"Not connected, dropping message on {topic}")
                 return
         self.logger.debug(f"Publishing to {topic}: {payload}")
-        self.client.publish(topic, payload, retain=retain)
+        self.client.publish(topic, payload, qos=qos, retain=retain)
 
     def subscribe(self, topic_filter: str, handler: MessageHandler) -> None:
         if self._subscriptions.add(topic_filter, handler) and self.is_connected():
-            self.client.subscribe(topic_filter)
+            self.client.subscribe(topic_filter, qos=SUBSCRIBE_QOS)
 
     def unsubscribe(self, topic_filter: str, handler: MessageHandler) -> None:
         if self._subscriptions.remove(topic_filter, handler) and self.is_connected():
@@ -142,11 +148,11 @@ class MqttBus:
         self.logger.info(f"Connected to MQTT broker at {self.host}:{self.port}")
         # (re)subscribe all topic filters: after a reconnect the broker has forgotten them
         for topic_filter in self._subscriptions.topic_filters():
-            self.client.subscribe(topic_filter)
+            self.client.subscribe(topic_filter, qos=SUBSCRIBE_QOS)
         with self._lock:
             # retained messages published while not connected
-            for topic, payload in self._pending_retained.items():
-                self.client.publish(topic, payload, retain=True)
+            for topic, (payload, qos) in self._pending_retained.items():
+                self.client.publish(topic, payload, qos=qos, retain=True)
             self._pending_retained.clear()
             if self.online_topic is not None:
                 self.client.publish(self.online_topic, self._online_payload(True), qos=1, retain=True)

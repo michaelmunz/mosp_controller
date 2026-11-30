@@ -34,10 +34,13 @@ BROKER_PORT = free_port()
 
 
 class CheckFailed(Exception):
+    """A check failed; stops the remaining checks."""
+
     pass
 
 
 def step(description: str, command: list[str], env: dict[str, str] | None = None) -> None:
+    """Run one check; raise CheckFailed if it fails."""
     print(f"\n=== {description} ===", flush=True)
     result = subprocess.run(command, cwd=ROOT, env=env)
     if result.returncode != 0:
@@ -63,6 +66,7 @@ def check_requirements_pi() -> None:
 
 
 def docker_available() -> bool:
+    """True if Docker is installed and running (needed for the integration tests)."""
     if shutil.which("docker") is None:
         print("WARNING: docker not found - running without integration tests.")
         return False
@@ -73,6 +77,7 @@ def docker_available() -> bool:
 
 
 def start_broker() -> None:
+    """Start a temporary Mosquitto broker in Docker for the integration tests."""
     print(f"\n=== Starting temporary Mosquitto broker on port {BROKER_PORT} ===", flush=True)
     subprocess.run(
         [
@@ -104,10 +109,12 @@ def start_broker() -> None:
 
 
 def stop_broker() -> None:
+    """Stop the temporary broker."""
     subprocess.run(["docker", "stop", BROKER_NAME], capture_output=True)
 
 
 def main() -> int:
+    """Run all checks; returns the exit code."""
     parser = argparse.ArgumentParser(description="Run the CI checks locally")
     parser.add_argument("--quick", action="store_true", help="skip the integration tests (no Docker needed)")
     args = parser.parse_args()
@@ -119,6 +126,7 @@ def main() -> int:
             "ruff format --check (formatting, fix with: uv run ruff format)",
             ["uv", "run", "--locked", "ruff", "format", "--check"],
         )
+        step("mypy (type checking)", ["uv", "run", "--locked", "mypy"])
         step("uv lock --check (uv.lock matches pyproject.toml)", ["uv", "lock", "--check"])
         check_requirements_pi()
         step(

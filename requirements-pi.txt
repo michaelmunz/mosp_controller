@@ -1,14 +1,6 @@
 -e .
 annotated-types==0.8.0
     # via pydantic
-certifi==2026.11.20 ; sys_platform == 'win32'
-    # via requests
-charset-normalizer==3.5.3 ; sys_platform == 'win32'
-    # via requests
-docker==7.2.0 ; sys_platform == 'win32'
-    # via mosp-controller
-idna==3.20 ; sys_platform == 'win32'
-    # via requests
 paho-mqtt==2.2.0
     # via mosp-controller
 pydantic==2.14.4
@@ -17,10 +9,6 @@ pydantic-core==2.50.5
     # via pydantic
 pyserial==3.5
     # via mosp-controller
-pywin32==312 ; sys_platform == 'win32'
-    # via docker
-requests==2.34.2 ; sys_platform == 'win32'
-    # via docker
 typing-extensions==4.16.0
     # via
     #   pydantic
@@ -28,7 +16,3 @@ typing-extensions==4.16.0
     #   typing-inspection
 typing-inspection==0.4.5
     # via pydantic
-urllib3==2.8.0 ; sys_platform == 'win32'
-    # via
-    #   docker
-    #   requests

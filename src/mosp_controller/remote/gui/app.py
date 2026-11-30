@@ -1,3 +1,5 @@
+"""Main window of the GUI and its connection to the MOSPs."""
+
 import logging
 import queue
 import tkinter as tk
@@ -85,7 +87,8 @@ class GuiControllerClient:
         remote_config: RemoteConfiguration,
         bus: typing.Optional[MessageBus] = None,
     ):
-        """
+        """Create the client.
+
         Args:
             data_queue: received messages (topic, message) for the Tk main thread
             remote_config: MQTT broker to connect to (not used if bus is given)
@@ -151,8 +154,8 @@ class GuiControllerClient:
 
     # --- commands -------------------------------------------------------------------------------------------
 
-    def publish(self, topic: str, message: MQTTData) -> None:
-        self.bus.publish(topic, message)
+    def publish(self, topic: str, message: MQTTData, qos: int = 0) -> None:
+        self.bus.publish(topic, message, qos=qos)
 
     def send_motor(self, pwm_left: int, pwm_right: int) -> None:
         if self.topics is None:
@@ -181,10 +184,13 @@ class GuiControllerClient:
         self.publish(
             self.topics.EMERGENCY_STOP,
             EmergencyStopCommand(timestamp=timestamp, reason=reason, active=active),
+            qos=1,  # safety message: acknowledged by the broker
         )
 
 
 class GuiApp(tk.Tk):
+    """Main window: MOSP selection, driving controls, emergency stop and sensor panels."""
+
     def __init__(self, remote_config: RemoteConfiguration):
         super().__init__()
         self.title("MOSP Controller")
@@ -369,13 +375,13 @@ class GuiApp(tk.Tk):
         if topics is None:
             return
         if topic == topics.IMU and isinstance(data, IMUData):
-            self._imu_panel.update(data)
+            self._imu_panel.show(data)
         elif topic == topics.WHEEL_RPM_LEFT and isinstance(data, RotationData):
-            self._rotation_left.update(data)
+            self._rotation_left.show(data)
         elif topic == topics.WHEEL_RPM_RIGHT and isinstance(data, RotationData):
-            self._rotation_right.update(data)
+            self._rotation_right.show(data)
         elif topic == topics.ULTRASONIC and isinstance(data, UltrasonicData):
-            self._ultrasonic.update(data)
+            self._ultrasonic.show(data)
         elif topic == topics.OBSTACLE and isinstance(data, ObstacleData):
             self._obstacle_panel.add(data)
         elif topic == topics.EMERGENCY_STOP_STATE and isinstance(data, EmergencyStopState):

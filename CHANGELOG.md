@@ -26,7 +26,8 @@ and the GUI must be updated together, on the Raspberry Pi run `./setup_local.sh`
   marked; the GUI shows the actual mode and emergency stop state
 - Documentation with Sphinx, published on GitHub Pages: German introduction, English developer
   guide, reference generated from the code
-- Tests (unit and integration), CI on GitHub Actions, `check.bat`, pre-commit hooks, ruff
+- Tests (unit and integration), CI on GitHub Actions, `check.bat`, pre-commit hooks, ruff (incl.
+  docstrings), type checking with mypy
 
 ### Changed
 
@@ -35,6 +36,11 @@ and the GUI must be updated together, on the Raspberry Pi run `./setup_local.sh`
   least threshold + hysteresis (250 mm); the GUI shows the block
 - Installable package built with uv; the Raspberry Pi installs with pip from `requirements-pi.txt`
 - Python 3.11 or newer required (Pillow 13, which fixes security issues, needs it)
+- Safety messages (emergency stop, forward block, motor stops) are sent with MQTT QoS 1
+- No global configuration object anymore; the ultrasonic conversion (58 us/cm) is a constant,
+  setting `tof_to_cm_scaling` removed
+- On Windows, `mosp-controller` no longer starts the broker; it checks that Mosquitto runs in
+  Docker and stops with an error message otherwise. `start_broker.bat` starts it.
 - Drive node: correct kinematics of the differential drive, driving backwards possible, the
   curve is kept when a wheel would be too fast; new setting `[PLATFORM] max_wheel_rpm`
 - Messages carry their type in the JSON field `type` (was `classname`)
