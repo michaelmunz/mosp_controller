@@ -29,6 +29,7 @@ that is why it can be tested with an InMemoryBus, without broker and without har
 
 import abc
 import logging
+import threading
 import typing
 
 from ..mqtt.mqtt_data import MQTTData
@@ -56,16 +57,34 @@ class Node(abc.ABC):
         self.name = name or self.node_name
         self.logger = logging.getLogger(f"node.{self.name}")
         self._subscriptions: typing.List[typing.Tuple[str, MessageHandler]] = []
+        self._stopped = threading.Event()
 
     @abc.abstractmethod
     def start(self) -> None:
         """Start the node: subscribe to the topics it needs. Called once after creation."""
 
     def stop(self) -> None:
-        """Stop the node: remove all its subscriptions. Override to release further resources."""
+        """Stop the node: remove all its subscriptions and end its periodic tasks."""
+        self._stopped.set()
         for topic_filter, handler in self._subscriptions:
             self.bus.unsubscribe(topic_filter, handler)
         self._subscriptions.clear()
+
+    def every(self, interval_s: float, task: typing.Callable[[], None]) -> None:
+        """Call task() every interval_s seconds until the node is stopped (e.g. to check timeouts).
+
+        The task runs in a thread of its own, at the same time as the message handlers: protect data
+        used by both with a lock.
+        """
+
+        def loop() -> None:
+            while not self._stopped.wait(interval_s):
+                try:
+                    task()
+                except Exception:
+                    self.logger.exception("Error in periodic task")
+
+        threading.Thread(target=loop, name=f"{self.name}-every-{interval_s}s", daemon=True).start()
 
     def subscribe(
         self,
@@ -92,4 +111,4 @@ class Node(abc.ABC):
         self.bus.publish(topic, message, retain=retain)
 
     def __repr__(self) -> str:
-        return f"{type(self).__name__}(name={self.name!r}, robot_id={self.topics.robot_id!r})"
+        return f"{type(self).__name__}(name={self.name!r}, platform_id={self.topics.platform_id!r})"

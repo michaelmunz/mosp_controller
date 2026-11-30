@@ -121,6 +121,8 @@ class FakePaho:
         self.subscribed: typing.List[str] = []
         self.unsubscribed: typing.List[str] = []
         self.published: typing.List[typing.Tuple[str, str, bool]] = []
+        self.will: typing.Optional[typing.Tuple[str, str, bool]] = None
+        self.disconnected = False
 
     def subscribe(self, topic: str) -> None:
         self.subscribed.append(topic)
@@ -128,8 +130,23 @@ class FakePaho:
     def unsubscribe(self, topic: str) -> None:
         self.unsubscribed.append(topic)
 
-    def publish(self, topic: str, payload: str, retain: bool = False) -> None:
+    def publish(self, topic: str, payload: str, retain: bool = False, qos: int = 0) -> None:
         self.published.append((topic, payload, retain))
+
+    def will_set(self, topic: str, payload: str, qos: int = 0, retain: bool = False) -> None:
+        self.will = (topic, payload, retain)
+
+    def connect_async(self, host: str, port: int, keepalive: int) -> None:
+        pass
+
+    def loop_start(self) -> None:
+        pass
+
+    def loop_stop(self) -> None:
+        pass
+
+    def disconnect(self) -> None:
+        self.disconnected = True
 
 
 class ReasonCode:
@@ -274,3 +291,28 @@ def test_mqtt_bus_sends_retained_messages_after_connecting():
     bus._on_connect(None, None, None, ReasonCode(), None)
 
     assert fake.published == [("state/mode", MotorCommand(timestamp=2, pwm=2).to_json(), True)]
+
+
+def test_mqtt_bus_online_state_and_last_will():
+    """The broker publishes the last will "offline" if the connection breaks off (crash, power loss)."""
+    from mosp_controller.mqtt.mqtt_data import OnlineState
+
+    bus = MqttBus("localhost", 1883, client_id="test", online_topic="mosp/a/state/online")
+    fake = FakePaho()
+    bus.client = fake  # type: ignore[assignment]
+
+    bus.connect()
+    assert fake.will is not None
+    topic, payload, retain = fake.will
+    assert topic == "mosp/a/state/online" and retain
+    assert MQTTData.from_json(payload).online is False  # type: ignore[attr-defined]
+
+    bus._on_connect(None, None, None, ReasonCode(), None)
+    online = [MQTTData.from_json(p) for t, p, r in fake.published if t == "mosp/a/state/online"]
+    assert [o.online for o in online] == [True]  # type: ignore[attr-defined]
+    assert isinstance(online[0], OnlineState)
+
+    bus.disconnect()  # clean disconnect: no last will, so offline is published explicitly
+    online = [MQTTData.from_json(p) for t, p, r in fake.published if t == "mosp/a/state/online"]
+    assert [o.online for o in online] == [True, False]  # type: ignore[attr-defined]
+    assert fake.disconnected

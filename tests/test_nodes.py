@@ -62,7 +62,7 @@ def test_detector_custom_threshold(bus: InMemoryBus, topics: Topics):
     assert [o.distance_mm for o in bus.messages(topics.OBSTACLE)] == [99]  # type: ignore[attr-defined]
 
 
-def test_detector_only_for_own_robot(bus: InMemoryBus, topics: Topics):
+def test_detector_only_for_own_platform(bus: InMemoryBus, topics: Topics):
     ObstacleDetector(bus, topics).start()
 
     bus.publish(Topics("other").ULTRASONIC, ultrasonic(100))

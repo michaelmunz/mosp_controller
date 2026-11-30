@@ -2,7 +2,7 @@ import configparser
 import os
 from typing import List, Optional
 
-from .topics import validate_robot_id
+from .topics import validate_platform_id
 
 
 global CONFIG
@@ -12,7 +12,7 @@ CONFIG = None
 CONFIG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cfg")
 PLATFORM_CONFIG_FILE = os.path.join(CONFIG_DIR, "config.ini")  # controller on the Raspberry Pi
 REMOTE_CONFIG_FILE = os.path.join(CONFIG_DIR, "config_remote.ini")  # GUI / CLI on the PC
-# local settings of the Raspberry Pi (e.g. robot_id), written by setup_local.sh and ignored by git.
+# local settings of the Raspberry Pi (e.g. platform_id), written by setup_local.sh and ignored by git.
 # Values in this file override the ones in config.ini.
 LOCAL_CONFIG_FILE = os.path.join(CONFIG_DIR, "config_local.ini")
 
@@ -36,7 +36,7 @@ class Configuration:
     The loaded configuration is available as global config.CONFIG.
     """
 
-    robot_id: str
+    platform_id: str
     serial_port: str | None
     baud_rate: int | None
     mqtt_host: str | None
@@ -63,7 +63,7 @@ class Configuration:
         config = configparser.ConfigParser()
         config.read(files)
 
-        self.robot_id = self._read_robot_id(config, files)
+        self.platform_id = self._read_platform_id(config, files)
         self.serial_port = config.get("SERIAL", "port", fallback=None)
         self.baud_rate = config.getint("SERIAL", "baud_rate", fallback=None)
         self.mqtt_host = config.get("MQTT", "host", fallback=None)
@@ -81,16 +81,16 @@ class Configuration:
         CONFIG = self
 
     @staticmethod
-    def _read_robot_id(config: configparser.ConfigParser, files: List[str]) -> str:
-        """Read the required entry robot_id from section [MOSP]."""
-        robot_id = config.get("MOSP", "robot_id", fallback="").strip()
-        if not robot_id:
+    def _read_platform_id(config: configparser.ConfigParser, files: List[str]) -> str:
+        """Read the required entry platform_id from section [MOSP]."""
+        platform_id = config.get("MOSP", "platform_id", fallback="").strip()
+        if not platform_id:
             raise ConfigurationError(
-                f"Missing entry 'robot_id' in section [MOSP] of {', '.join(files)}. "
-                "On the Raspberry Pi run ./setup_local.sh, on the PC set it in config_remote.ini."
+                f"Missing entry 'platform_id' in section [MOSP] of {', '.join(files)}. "
+                "On the Raspberry Pi run ./setup_local.sh."
             )
         try:
-            return validate_robot_id(robot_id)
+            return validate_platform_id(platform_id)
         except ValueError as e:
             raise ConfigurationError(f"{e} (in {', '.join(files)})") from e
 
@@ -105,7 +105,7 @@ class RemoteConfiguration:
     """Configuration of the remote GUI / CLI on the PC (config_remote.ini).
 
     Contains only the connection to the MQTT broker. Everything about the MOSP itself
-    (robot id, max_pwm, ...) is published by the platform on mosp/<robot_id>/state/configuration.
+    (platform id, max_pwm, ...) is published by the platform on mosp/<platform_id>/state/configuration.
     """
 
     mqtt_host: str

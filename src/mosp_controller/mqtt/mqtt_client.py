@@ -21,7 +21,7 @@ class BasicMQTTClient(ABC):
             client_id: name of the client, e.g. "motor_left"
             topics_to_subscribe: topics subscribed on every (re)connect, see also subscribe()
             host, port: MQTT broker. Default: [MQTT] host and port of the platform configuration.
-            mqtt_client_id: client id on the broker. Default: "<robot_id>-<client_id>".
+            mqtt_client_id: client id on the broker. Default: "<platform_id>-<client_id>".
         """
         self.client_id = client_id
         if host is None:
@@ -30,8 +30,8 @@ class BasicMQTTClient(ABC):
             port = config.CONFIG.mqtt_port
         if mqtt_client_id is None:
             # client ids must be unique on the broker: two clients with the same id disconnect each other.
-            # The robot id makes the ids unique if several MOSPs share one broker.
-            mqtt_client_id = f"{config.CONFIG.robot_id}-{client_id}"
+            # The platform id makes the ids unique if several MOSPs share one broker.
+            mqtt_client_id = f"{config.CONFIG.platform_id}-{client_id}"
 
         self.client = mqtt.Client(client_id=mqtt_client_id, callback_api_version=mqtt.CallbackAPIVersion.VERSION2)  # type: ignore
         self.client.on_connect = self.on_connect

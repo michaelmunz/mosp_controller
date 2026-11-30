@@ -2,7 +2,7 @@
 
 All topics follow the schema
 
-    mosp/<robot_id>/<kind>/<component>[/<detail>]
+    mosp/<platform_id>/<kind>/<component>[/<detail>]
 
 with these kinds:
 
@@ -11,7 +11,7 @@ with these kinds:
     state   current state, retained: new clients get it at once (published by the component itself)
     event   derived information, e.g. a detected obstacle     (published by processing nodes)
 
-The robot_id makes it possible that several platforms share one MQTT broker.
+The platform_id makes it possible that several platforms share one MQTT broker.
 
 Never write topic strings anywhere else in the code - always use a Topics object:
 
@@ -30,37 +30,39 @@ CMD = "cmd"
 STATE = "state"
 EVENT = "event"
 
-# characters allowed in a robot id. "/", "+" and "#" would break the topic schema and MQTT wildcards.
-ROBOT_ID_PATTERN = re.compile(r"^[a-z0-9_-]+$")
+# characters allowed in a platform id. "/", "+" and "#" would break the topic schema and MQTT wildcards.
+PLATFORM_ID_PATTERN = re.compile(r"^[a-z0-9_-]+$")
 
 
-def validate_robot_id(robot_id: str) -> str:
-    """Return robot_id if it is valid, raise ValueError otherwise."""
-    if not isinstance(robot_id, str) or not ROBOT_ID_PATTERN.match(robot_id):
+def validate_platform_id(platform_id: str) -> str:
+    """Return platform_id if it is valid, raise ValueError otherwise."""
+    if not isinstance(platform_id, str) or not PLATFORM_ID_PATTERN.match(platform_id):
         raise ValueError(
-            f"Invalid robot id '{robot_id}': only lowercase letters, digits, '_' and '-' are allowed (e.g. 'mosp01')"
+            f"Invalid platform id '{platform_id}': only lowercase letters, digits, '_' and '-' are allowed (e.g. 'mosp01')"
         )
-    return robot_id
+    return platform_id
 
 
 # configurations of all MOSPs on the broker (retained), used by GUI and CLI to find the available MOSPs
-ALL_ROBOT_CONFIGURATIONS = f"{ROOT}/+/{STATE}/configuration"
+ALL_PLATFORM_CONFIGURATIONS = f"{ROOT}/+/{STATE}/configuration"
+# online state of all MOSPs on the broker (retained, last will of the controller)
+ALL_PLATFORM_ONLINE_STATES = f"{ROOT}/+/{STATE}/online"
 
 
-def robot_id_from_topic(topic: str) -> Optional[str]:
-    """Return the robot id of a MOSP topic ("mosp/mosp01/sensor/imu" -> "mosp01"), None for other topics."""
+def platform_id_from_topic(topic: str) -> Optional[str]:
+    """Return the platform id of a MOSP topic ("mosp/mosp01/sensor/imu" -> "mosp01"), None for other topics."""
     parts = topic.split("/")
-    if len(parts) < 3 or parts[0] != ROOT or not ROBOT_ID_PATTERN.match(parts[1]):
+    if len(parts) < 3 or parts[0] != ROOT or not PLATFORM_ID_PATTERN.match(parts[1]):
         return None
     return parts[1]
 
 
 class Topics:
-    """All MQTT topics of one MOSP, identified by its robot id."""
+    """All MQTT topics of one MOSP, identified by its platform id."""
 
-    def __init__(self, robot_id: str):
-        self.robot_id = validate_robot_id(robot_id)
-        self.prefix = f"{ROOT}/{robot_id}"
+    def __init__(self, platform_id: str):
+        self.platform_id = validate_platform_id(platform_id)
+        self.prefix = f"{ROOT}/{platform_id}"
 
         # sensors
         self.IMU = self.sensor("imu")
@@ -76,12 +78,15 @@ class Topics:
         self.PLATFORM_FREQUENCY = self.cmd("platform", "frequency")
         self.PLATFORM_MODE = self.cmd("platform", "mode")
         self.PLATFORM_DRIVE = self.cmd("platform", "drive")  # kinematic command (v, omega)
-        self.EMERGENCY_STOP = self.cmd("platform", "emergency_stop")
+        self.EMERGENCY_STOP = self.cmd("platform", "emergency_stop")  # requests, decided by the safety node
+        self.HEARTBEAT = self.cmd("platform", "heartbeat")  # sign of life of the operator (GUI, CLI)
         self.ALL_PLATFORM_COMMANDS = self.cmd("platform", "#")
 
         # states (retained)
         self.CONFIGURATION = self.state("configuration")
         self.MODE = self.state("mode")
+        self.EMERGENCY_STOP_STATE = self.state("emergency_stop")
+        self.ONLINE = self.state("online")
 
         # events
         self.OBSTACLE = self.event("obstacle")
@@ -104,4 +109,4 @@ class Topics:
         return "/".join((self.prefix, kind) + parts)
 
     def __repr__(self) -> str:
-        return f"Topics(robot_id={self.robot_id!r})"
+        return f"Topics(platform_id={self.platform_id!r})"

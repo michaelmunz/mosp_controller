@@ -109,11 +109,11 @@ class ControlCommand(MQTTData):
 class MOSPConfiguration(MQTTData):
     """Represents the current configuration of a MOSP: its id, limits, sensors, actors and their topics.
 
-    Published retained by the platform on mosp/<robot_id>/state/configuration, so the GUI and other
+    Published retained by the platform on mosp/<platform_id>/state/configuration, so the GUI and other
     clients can find all MOSPs on the broker and learn their properties.
     """
 
-    robot_id: str  # id of the MOSP, also part of all its topics
+    platform_id: str  # id of the MOSP, also part of all its topics
     max_pwm: int  # maximum PWM value of the motors
     sensors: list[dict]  # List of sensors with their configuration
     actors: list[dict]  # List of actors with their configuration
@@ -172,7 +172,7 @@ class AutonomousModeCommand(ControlCommand):
 
 
 class PlatformModeState(MQTTData):
-    """Current mode of the platform, published retained by the platform on mosp/<robot_id>/state/mode.
+    """Current mode of the platform, published retained by the platform on mosp/<platform_id>/state/mode.
 
     Nodes that depend on the mode (e.g. obstacle avoidance) and the GUI subscribe to it - also when
     they are started later or run on another computer.
@@ -205,12 +205,54 @@ class MotorCommand(ControlCommand):
 
 
 class EmergencyStopCommand(ControlCommand):
-    """Command to stop the platform immediately.
-    It will be processed by the platform actor.
+    """Request to stop the platform immediately (active=True) or to release the stop (active=False).
+
+    Sent on cmd/platform/emergency_stop by the GUI, the obstacle avoidance, ... The safety node
+    decides and publishes the result as EmergencyStopState.
     """
 
     reason: str  # Reason for the emergency stop, e.g., "obstacle detected", "manual stop", etc.
     active: bool = True  # Flag to indicate if the emergency stop is active. Default is True.
+
+
+class EmergencyStopState(MQTTData):
+    """Current emergency stop state, published retained by the safety node on state/emergency_stop.
+
+    The serial bridge enforces it (motors stopped and locked while active), the GUI shows it.
+
+    Attributes:
+        active: True while the platform is stopped
+        reason: why it was stopped or released, e.g. "manual", "obstacle", "heartbeat lost: gui-1234"
+    """
+
+    timestamp: int
+    active: bool
+    reason: str
+
+
+class Heartbeat(MQTTData):
+    """Sign of life of an operator (GUI, CLI) that controls the platform, sent periodically on
+    cmd/platform/heartbeat. If the heartbeats of an operator stop, the safety node stops the platform.
+
+    Attributes:
+        client_id: unique id of the operator
+        active: False to sign off (e.g. when closing the GUI) - no emergency stop is triggered then
+    """
+
+    timestamp: int
+    client_id: str
+    active: bool = True
+
+
+class OnlineState(MQTTData):
+    """Whether the controller of a MOSP is running, published retained on state/online.
+
+    "online=False" is the last will of the MQTT connection: the broker publishes it when the
+    connection breaks off, so it is also correct after a crash or power loss.
+    """
+
+    timestamp: int
+    online: bool
 
 
 ################################################################

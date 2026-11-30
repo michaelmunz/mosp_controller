@@ -27,10 +27,12 @@ import pytest
 from mosp_controller.config import RemoteConfiguration
 from mosp_controller.mqtt.mqtt_data import (
     AutonomousModeCommand,
-    EmergencyStopCommand,
+    EmergencyStopState,
+    Heartbeat,
     MOSPConfiguration,
     MQTTData,
     ObstacleData,
+    OnlineState,
     PlatformModeState,
     RotationData,
     UltrasonicData,
@@ -122,7 +124,7 @@ def wait_until(condition: typing.Callable[[], bool], timeout: float = TIMEOUT_S)
 
 
 @pytest.fixture(scope="module")
-def robot_id() -> str:
+def platform_id() -> str:
     # unique id: tests on a shared broker do not interfere with each other or with real MOSPs
     return f"ci-{uuid.uuid4().hex[:8]}"
 
@@ -136,11 +138,11 @@ def remote_config_file(tmp_path_factory: pytest.TempPathFactory) -> pathlib.Path
 
 
 @pytest.fixture(scope="module")
-def controller(tmp_path_factory: pytest.TempPathFactory, robot_id: str) -> typing.Iterator[Controller]:
+def controller(tmp_path_factory: pytest.TempPathFactory, platform_id: str) -> typing.Iterator[Controller]:
     host, port = broker_address()
     config_file = tmp_path_factory.mktemp("controller") / "config.ini"
     config_file.write_text(
-        f"[MOSP]\nrobot_id = {robot_id}\n"
+        f"[MOSP]\nplatform_id = {platform_id}\n"
         "[SERIAL]\nport =\n"  # no serial interface
         f"[MQTT]\nhost = {host}\nport = {port}\n"
         "[SENSORS]\ntof_to_cm_scaling = 58\n"
@@ -159,7 +161,7 @@ def controller(tmp_path_factory: pytest.TempPathFactory, robot_id: str) -> typin
         )
         cleanup.connect(host, port)
         cleanup.loop_start()
-        for topic in (Topics(robot_id).CONFIGURATION, Topics(robot_id).PLATFORM_FREQUENCY):
+        for topic in (Topics(platform_id).CONFIGURATION, Topics(platform_id).PLATFORM_FREQUENCY):
             cleanup.publish(topic, b"", retain=True).wait_for_publish(timeout=5)
         cleanup.loop_stop()
         cleanup.disconnect()
@@ -188,16 +190,16 @@ def wait_for_message(
     return None
 
 
-def test_gui_finds_mosp_by_retained_configuration(controller: Controller, gui_client, robot_id: str):
+def test_gui_finds_mosp_by_retained_configuration(controller: Controller, gui_client, platform_id: str):
     client, data_queue = gui_client
 
     configuration = wait_for_message(
-        data_queue, lambda topic, data: isinstance(data, MOSPConfiguration) and data.robot_id == robot_id
+        data_queue, lambda topic, data: isinstance(data, MOSPConfiguration) and data.platform_id == platform_id
     )
 
     assert isinstance(configuration, MOSPConfiguration), "configuration of the MOSP not received"
     assert configuration.max_pwm == 100
-    assert any(sensor["topic"] == Topics(robot_id).WHEEL_RPM_LEFT for sensor in configuration.sensors)
+    assert any(sensor["topic"] == Topics(platform_id).WHEEL_RPM_LEFT for sensor in configuration.sensors)
 
 
 def test_gui_sends_nothing_before_selection(controller: Controller, gui_client):
@@ -209,10 +211,10 @@ def test_gui_sends_nothing_before_selection(controller: Controller, gui_client):
     assert not controller.wrote_pwm(11)
 
 
-def test_gui_controls_selected_mosp(controller: Controller, gui_client, robot_id: str):
+def test_gui_controls_selected_mosp(controller: Controller, gui_client, platform_id: str):
     client, data_queue = gui_client
-    topics = Topics(robot_id)
-    client.select_robot(topics)
+    topics = Topics(platform_id)
+    client.select_platform(topics)
     time.sleep(0.5)  # let the subscriptions become active
 
     client.send_motor(12, -12)
@@ -225,10 +227,10 @@ def test_gui_controls_selected_mosp(controller: Controller, gui_client, robot_id
     assert isinstance(data, RotationData) and data.rpm == 77
 
 
-def test_invalid_message_does_not_stop_controller(controller: Controller, gui_client, robot_id: str):
+def test_invalid_message_does_not_stop_controller(controller: Controller, gui_client, platform_id: str):
     client, _ = gui_client
-    topics = Topics(robot_id)
-    client.select_robot(topics)
+    topics = Topics(platform_id)
+    client.select_platform(topics)
 
     client.client.publish(topics.MOTOR_LEFT, "this is not a message")
     assert controller.wait_for_log("Dropping invalid message")
@@ -237,7 +239,7 @@ def test_invalid_message_does_not_stop_controller(controller: Controller, gui_cl
     assert controller.wait_for_pwm(13, "motor_left"), "controller stopped after invalid message"
 
 
-def test_cli_with_id(controller: Controller, remote_config_file: pathlib.Path, robot_id: str):
+def test_cli_with_id(controller: Controller, remote_config_file: pathlib.Path, platform_id: str):
     result = subprocess.run(
         [
             sys.executable,
@@ -246,7 +248,7 @@ def test_cli_with_id(controller: Controller, remote_config_file: pathlib.Path, r
             "--config",
             str(remote_config_file),
             "--id",
-            robot_id,
+            platform_id,
             "--loglevel",
             "INFO",
         ],
@@ -260,7 +262,7 @@ def test_cli_with_id(controller: Controller, remote_config_file: pathlib.Path, r
     assert controller.wait_for_pwm(21, "motor_left"), result.stdout + result.stderr
 
 
-def test_cli_selection_list(controller: Controller, remote_config_file: pathlib.Path, robot_id: str):
+def test_cli_selection_list(controller: Controller, remote_config_file: pathlib.Path, platform_id: str):
     # the MOSP of this test run is not necessarily the only one on the broker: select it by its number
     probe = subprocess.run(
         [
@@ -278,9 +280,9 @@ def test_cli_selection_list(controller: Controller, remote_config_file: pathlib.
         timeout=30,
     )
     numbers = [
-        line.split(":")[0].strip() for line in probe.stdout.splitlines() if line.strip().endswith(f": {robot_id}")
+        line.split(":")[0].strip() for line in probe.stdout.splitlines() if line.strip().endswith(f": {platform_id}")
     ]
-    assert numbers, f"MOSP {robot_id} not in selection list:\n{probe.stdout}"
+    assert numbers, f"MOSP {platform_id} not in selection list:\n{probe.stdout}"
 
     result = subprocess.run(
         [
@@ -306,10 +308,10 @@ def ultrasonic(dist_mm: int) -> UltrasonicData:
     return UltrasonicData(timestamp=1, code=0x601, tof_us=dist_mm * 58 // 10, dist_mm=dist_mm)
 
 
-def test_platform_publishes_mode(controller: Controller, gui_client, robot_id: str):
+def test_platform_publishes_mode(controller: Controller, gui_client, platform_id: str):
     client, data_queue = gui_client
-    topics = Topics(robot_id)
-    client.select_robot(topics)
+    topics = Topics(platform_id)
+    client.select_platform(topics)
 
     state = wait_for_message(data_queue, lambda topic, data: topic == topics.MODE)
 
@@ -317,12 +319,12 @@ def test_platform_publishes_mode(controller: Controller, gui_client, robot_id: s
     assert state.mode == AutonomousModeCommand.MANUAL_MODE
 
 
-def test_nodes_on_platform_stop_in_front_of_obstacle(controller: Controller, gui_client, robot_id: str):
+def test_nodes_on_platform_stop_in_front_of_obstacle(controller: Controller, gui_client, platform_id: str):
     """Distributed chain: GUI sets mode -> platform publishes state/mode -> obstacle_avoidance (a node
     on the controller) is enabled; ultrasonic -> obstacle_detector -> obstacle -> emergency stop."""
     client, data_queue = gui_client
-    topics = Topics(robot_id)
-    client.select_robot(topics)
+    topics = Topics(platform_id)
+    client.select_platform(topics)
     time.sleep(0.5)
 
     client.send_platform_mode(AutonomousModeCommand.AVOID_OBSTACLES_MODE)
@@ -338,9 +340,11 @@ def test_nodes_on_platform_stop_in_front_of_obstacle(controller: Controller, gui
         # sensor data as it would come from the bridge (there is no serial interface here)
         client.publish(topics.ULTRASONIC, ultrasonic(150))
 
-        stop = wait_for_message(data_queue, lambda topic, data: isinstance(data, EmergencyStopCommand))
-        assert isinstance(stop, EmergencyStopCommand), "no emergency stop:\n" + controller.output()[-3000:]
-        assert stop.active and stop.reason == "obstacle"
+        # the safety node decides and publishes the state; the bridge sets the motors to 0
+        stop = wait_for_message(data_queue, lambda topic, data: isinstance(data, EmergencyStopState) and data.active)
+        assert isinstance(stop, EmergencyStopState), "no emergency stop:\n" + controller.output()[-3000:]
+        assert stop.reason == "obstacle"
+        assert controller.wait_for_pwm(0, "motor_left")
     finally:
         # leave the MOSP usable for other tests
         client.send_emergency_stop("manual_release", active=False)
@@ -351,9 +355,9 @@ def test_nodes_on_platform_stop_in_front_of_obstacle(controller: Controller, gui
 def test_node_runs_as_separate_process(remote_config_file: pathlib.Path, gui_client):
     """A node started with mosp-node (e.g. on the PC) works with the MOSP via the broker."""
     client, data_queue = gui_client
-    robot_id = f"ci-{uuid.uuid4().hex[:8]}"  # own MOSP id: no controller runs for it, only the node
-    topics = Topics(robot_id)
-    client.select_robot(topics)
+    platform_id = f"ci-{uuid.uuid4().hex[:8]}"  # own MOSP id: no controller runs for it, only the node
+    topics = Topics(platform_id)
+    client.select_platform(topics)
 
     node = subprocess.Popen(
         [
@@ -362,7 +366,7 @@ def test_node_runs_as_separate_process(remote_config_file: pathlib.Path, gui_cli
             "mosp_controller.nodes.runner",
             "obstacle_detector",
             "--id",
-            robot_id,
+            platform_id,
             "--config",
             str(remote_config_file),
         ],
@@ -401,3 +405,46 @@ def test_controller_sets_sensor_frequency_at_start(controller: Controller):
     MqttBus sends it after connecting and the serial bridge writes it to the microcontroller."""
     assert controller.wait_for_log("platform_frequency -> serial:"), controller.output()[-3000:]
     assert controller.log_contains("frequency=120")
+
+
+def test_controller_reports_online(controller: Controller, gui_client, platform_id: str):
+    """The controller publishes state/online (retained); the GUI listens to it for all MOSPs."""
+    client, data_queue = gui_client
+
+    state = wait_for_message(
+        data_queue, lambda topic, data: topic == Topics(platform_id).ONLINE and isinstance(data, OnlineState)
+    )
+
+    assert isinstance(state, OnlineState) and state.online
+
+
+def test_lost_heartbeat_stops_platform(controller: Controller, gui_client, platform_id: str):
+    """Dead man's switch: an operator sends heartbeats, then they stop (WLAN lost, GUI crashed) ->
+    the safety node stops the platform and the bridge sets the motors to 0."""
+    client, data_queue = gui_client
+    topics = Topics(platform_id)
+    client.select_platform(topics)
+    time.sleep(0.5)
+
+    lost_operator = f"lost-{uuid.uuid4().hex[:6]}"
+    for _ in range(3):
+        client.publish(topics.HEARTBEAT, Heartbeat(timestamp=1, client_id=lost_operator))
+        time.sleep(0.2)
+    # no more heartbeats from now on
+
+    try:
+        stop = wait_for_message(data_queue, lambda topic, data: isinstance(data, EmergencyStopState) and data.active)
+        assert isinstance(stop, EmergencyStopState), "no emergency stop:\n" + controller.output()[-3000:]
+        assert stop.reason == f"heartbeat lost: {lost_operator}"
+        assert controller.wait_for_pwm(0, "motor_right")
+
+        # locked: motor commands are ignored until the stop is released
+        client.send_motor(33, 33)
+        time.sleep(0.5)
+        assert not controller.wrote_pwm(33)
+    finally:
+        client.send_emergency_stop("manual_release", active=False)
+        time.sleep(0.5)
+
+    client.send_motor(34, 34)
+    assert controller.wait_for_pwm(34, "motor_left"), "motors still locked after release"

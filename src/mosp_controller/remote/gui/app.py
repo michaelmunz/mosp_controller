@@ -10,17 +10,25 @@ from mosp_controller.mqtt.mqtt_client import BasicMQTTClient
 from mosp_controller.mqtt.mqtt_data import (
     AutonomousModeCommand,
     EmergencyStopCommand,
+    EmergencyStopState,
+    Heartbeat,
     IMUData,
     MOSPConfiguration,
     MotorCommand,
     MQTTData,
     ObstacleData,
+    OnlineState,
     PlatformModeState,
     RotationData,
     UltrasonicData,
 )
 
-from mosp_controller.topics import ALL_ROBOT_CONFIGURATIONS, Topics, robot_id_from_topic
+from mosp_controller.topics import (
+    ALL_PLATFORM_CONFIGURATIONS,
+    ALL_PLATFORM_ONLINE_STATES,
+    Topics,
+    platform_id_from_topic,
+)
 from mosp_controller.remote.gui.imu_plot import IMUPanel
 from mosp_controller.remote.gui.joystick import Joystick
 from mosp_controller.remote.gui.safety_panel import EmergencyStopPanel, ObstaclePanel
@@ -34,10 +42,12 @@ PLATFORM_MODES = {
 }
 
 
-NO_ROBOT_SELECTED = "– bitte wählen –"
+NO_PLATFORM_SELECTED = "– bitte wählen –"
 
 QUEUE_POLL_INTERVAL_MS = 50
 MOTOR_SEND_INTERVAL_MS = 100
+# sign of life for the safety node; it stops the platform if heartbeats are missing for 1 s
+HEARTBEAT_INTERVAL_MS = 200
 
 
 def _clamp(value: float, lo: float, hi: float) -> float:
@@ -63,25 +73,26 @@ class GuiControllerClient(BasicMQTTClient):
     The queue gets the source topic as well: RotationData is structurally identical
     for the left/right wheel sensors, and the topic is the only way to tell them apart.
 
-    The client always listens to the configurations of all MOSPs on the broker. The topics of
-    one MOSP are only subscribed after it was selected with select_robot().
+    The client always listens to the configurations and online states of all MOSPs on the broker.
+    The topics of one MOSP are only subscribed after it was selected with select_platform().
     """
 
     def __init__(self, data_queue: "queue.Queue[typing.Tuple[str, MQTTData]]", remote_config: RemoteConfiguration):
         self._queue = data_queue
         self.topics: typing.Optional[Topics] = None  # topics of the selected MOSP
+        # random suffix: several GUIs may be connected at the same time without disconnecting each other
+        self.operator_id = f"gui-{uuid.uuid4().hex[:8]}"
         super().__init__(
             client_id="gui",
-            topics_to_subscribe=[ALL_ROBOT_CONFIGURATIONS],
+            topics_to_subscribe=[ALL_PLATFORM_CONFIGURATIONS, ALL_PLATFORM_ONLINE_STATES],
             host=remote_config.mqtt_host,
             port=remote_config.mqtt_port,
-            # random suffix: several GUIs may be connected at the same time without disconnecting each other
-            mqtt_client_id=f"gui-{uuid.uuid4().hex[:8]}",
+            mqtt_client_id=self.operator_id,
         )
         self.logger = utils.get_logger(self)
 
     @staticmethod
-    def robot_topics(topics: Topics) -> typing.List[str]:
+    def platform_topics(topics: Topics) -> typing.List[str]:
         """Topics of a MOSP the GUI subscribes to."""
         return [
             topics.IMU,
@@ -89,18 +100,20 @@ class GuiControllerClient(BasicMQTTClient):
             topics.WHEEL_RPM_RIGHT,
             topics.ULTRASONIC,
             topics.OBSTACLE,
-            topics.EMERGENCY_STOP,
+            topics.EMERGENCY_STOP_STATE,
             topics.MODE,
         ]
 
-    def select_robot(self, topics: typing.Optional[Topics]) -> None:
+    def select_platform(self, topics: typing.Optional[Topics]) -> None:
         """Switch to the MOSP with the given topics (None: no MOSP selected)."""
         if self.topics is not None:
-            for topic in self.robot_topics(self.topics):
+            # sign off at the previous MOSP, so its safety node does not trigger an emergency stop
+            self.send_heartbeat(active=False)
+            for topic in self.platform_topics(self.topics):
                 self.unsubscribe(topic)
         self.topics = topics
         if topics is not None:
-            for topic in self.robot_topics(topics):
+            for topic in self.platform_topics(topics):
                 self.subscribe(topic)
 
     def on_mqtt_data(self, data: MQTTData, topic: str) -> None:
@@ -119,6 +132,13 @@ class GuiControllerClient(BasicMQTTClient):
             return
         timestamp = utils.get_current_timestamp()
         self.publish(self.topics.PLATFORM_MODE, AutonomousModeCommand(timestamp=timestamp, mode=mode))
+
+    def send_heartbeat(self, active: bool = True) -> None:
+        """Sign of life for the safety node of the selected MOSP; active=False signs off."""
+        if self.topics is None:
+            return
+        heartbeat = Heartbeat(timestamp=utils.get_current_timestamp(), client_id=self.operator_id, active=active)
+        self.publish(self.topics.HEARTBEAT, heartbeat)
 
     def send_emergency_stop(self, reason: str, active: bool) -> None:
         if self.topics is None:
@@ -141,8 +161,10 @@ class GuiApp(tk.Tk):
         self._target_y = 0.0
         self._last_sent_pwm: typing.Optional[typing.Tuple[int, int]] = None
 
-        # all MOSPs found on the broker: robot id -> configuration published by the platform
-        self._robots: typing.Dict[str, MOSPConfiguration] = {}
+        # all MOSPs found on the broker: platform id -> configuration published by the platform
+        self._platforms: typing.Dict[str, MOSPConfiguration] = {}
+        # online state of the MOSPs: platform id -> True if its controller runs
+        self._online: typing.Dict[str, bool] = {}
         # selected MOSP (None: nothing selected, no commands are sent)
         self._topics: typing.Optional[Topics] = None
         self._max_pwm: int = 0
@@ -154,19 +176,20 @@ class GuiApp(tk.Tk):
         self.protocol("WM_DELETE_WINDOW", self._on_close)
         self._poll_job = self.after(QUEUE_POLL_INTERVAL_MS, self._drain_queue)
         self._motor_job = self.after(MOTOR_SEND_INTERVAL_MS, self._motor_send_tick)
+        self._heartbeat_job = self.after(HEARTBEAT_INTERVAL_MS, self._heartbeat_tick)
 
     def _build_widgets(self) -> None:
-        robot_frame = ttk.Frame(self, padding=(10, 10, 10, 0))
-        robot_frame.grid(row=0, column=0, columnspan=2, sticky="ew")
-        ttk.Label(robot_frame, text="MOSP:").pack(side="left", padx=(0, 5))
-        self._robot_var = tk.StringVar(value=NO_ROBOT_SELECTED)
-        self._robot_combo = ttk.Combobox(
-            robot_frame, textvariable=self._robot_var, values=[], state="readonly", width=20
+        platform_frame = ttk.Frame(self, padding=(10, 10, 10, 0))
+        platform_frame.grid(row=0, column=0, columnspan=2, sticky="ew")
+        ttk.Label(platform_frame, text="MOSP:").pack(side="left", padx=(0, 5))
+        self._platform_var = tk.StringVar(value=NO_PLATFORM_SELECTED)
+        self._platform_combo = ttk.Combobox(
+            platform_frame, textvariable=self._platform_var, values=[], state="readonly", width=20
         )
-        self._robot_combo.pack(side="left")
-        self._robot_combo.bind("<<ComboboxSelected>>", self._on_robot_selected)
-        self._robot_info_var = tk.StringVar(value="Suche MOSPs am Broker ...")
-        ttk.Label(robot_frame, textvariable=self._robot_info_var).pack(side="left", padx=(10, 0))
+        self._platform_combo.pack(side="left")
+        self._platform_combo.bind("<<ComboboxSelected>>", self._on_platform_selected)
+        self._platform_info_var = tk.StringVar(value="Suche MOSPs am Broker ...")
+        ttk.Label(platform_frame, textvariable=self._platform_info_var).pack(side="left", padx=(10, 0))
 
         left_frame = ttk.Frame(self, padding=10)
         left_frame.grid(row=1, column=0, sticky="n")
@@ -224,20 +247,36 @@ class GuiApp(tk.Tk):
     def _update_controls_enabled(self) -> None:
         selected = self._topics is not None
         self._mode_combo.configure(state="readonly" if selected else "disabled")
-        self._estop_panel.set_enabled(selected and self._mode_var.get() != "Manuell")
+        # the emergency stop must always be available, in every mode
+        self._estop_panel.set_enabled(selected)
 
-    def _on_robot_found(self, configuration: MOSPConfiguration) -> None:
-        self._robots[configuration.robot_id] = configuration
-        self._robot_combo.configure(values=sorted(self._robots))
+    @staticmethod
+    def _label(platform_id: str, online: bool) -> str:
+        return platform_id if online else f"{platform_id} (offline)"
+
+    def _update_platform_list(self) -> None:
+        labels = [self._label(pid, self._online.get(pid, True)) for pid in sorted(self._platforms)]
+        self._platform_combo.configure(values=labels)
+        if self._topics is not None:
+            pid = self._topics.platform_id
+            self._platform_var.set(self._label(pid, self._online.get(pid, True)))
+
+    def _on_online_state(self, platform_id: str, state: OnlineState) -> None:
+        self._online[platform_id] = state.online
+        self._update_platform_list()
+
+    def _on_platform_found(self, configuration: MOSPConfiguration) -> None:
+        self._platforms[configuration.platform_id] = configuration
+        self._update_platform_list()
         if self._topics is None:
-            self._robot_info_var.set(f"{len(self._robots)} MOSP(s) gefunden")
-        elif configuration.robot_id == self._topics.robot_id:
+            self._platform_info_var.set(f"{len(self._platforms)} MOSP(s) gefunden")
+        elif configuration.platform_id == self._topics.platform_id:
             # the selected platform was restarted and published its configuration again
             self._max_pwm = configuration.max_pwm
 
-    def _on_robot_selected(self, event: "tk.Event[ttk.Combobox]") -> None:
-        robot_id = self._robot_var.get()
-        if self._topics is not None and robot_id == self._topics.robot_id:
+    def _on_platform_selected(self, event: "tk.Event[ttk.Combobox]") -> None:
+        platform_id = self._platform_var.get().split(" ")[0]  # without " (offline)"
+        if self._topics is not None and platform_id == self._topics.platform_id:
             return
 
         # stop the previously selected MOSP before switching
@@ -246,17 +285,17 @@ class GuiApp(tk.Tk):
         self._target_x = self._target_y = 0.0
         self._last_sent_pwm = None
 
-        configuration = self._robots[robot_id]
-        self._topics = Topics(robot_id)
+        configuration = self._platforms[platform_id]
+        self._topics = Topics(platform_id)
         self._max_pwm = configuration.max_pwm
-        self._mqtt_client.select_robot(self._topics)
+        self._mqtt_client.select_platform(self._topics)
 
         # shown until the retained state/mode of the MOSP arrives (immediately after subscribing)
         self._mode_var.set("Manuell")
         self._update_controls_enabled()
-        self.title(f"MOSP Controller - {robot_id}")
-        self._robot_info_var.set(f"max PWM {self._max_pwm}")
-        self.logger.info(f"Selected MOSP '{robot_id}'")
+        self.title(f"MOSP Controller - {platform_id}")
+        self._platform_info_var.set(f"max PWM {self._max_pwm}")
+        self.logger.info(f"Selected MOSP '{platform_id}'")
 
     def _on_joystick(self, x: float, y: float) -> None:
         self._target_x = x
@@ -283,8 +322,13 @@ class GuiApp(tk.Tk):
 
     def _dispatch(self, topic: str, data: MQTTData) -> None:
         if isinstance(data, MOSPConfiguration):
-            if robot_id_from_topic(topic) == data.robot_id:
-                self._on_robot_found(data)
+            if platform_id_from_topic(topic) == data.platform_id:
+                self._on_platform_found(data)
+            return
+        if isinstance(data, OnlineState):
+            platform_id = platform_id_from_topic(topic)
+            if platform_id is not None:
+                self._on_online_state(platform_id, data)
             return
 
         topics = self._topics
@@ -300,7 +344,7 @@ class GuiApp(tk.Tk):
             self._ultrasonic.update(data)
         elif topic == topics.OBSTACLE and isinstance(data, ObstacleData):
             self._obstacle_panel.add(data)
-        elif topic == topics.EMERGENCY_STOP and isinstance(data, EmergencyStopCommand):
+        elif topic == topics.EMERGENCY_STOP_STATE and isinstance(data, EmergencyStopState):
             self._estop_panel.show_stop(data)
             if data.active:
                 self._slider_pad.stop()
@@ -329,11 +373,17 @@ class GuiApp(tk.Tk):
 
         self._motor_job = self.after(MOTOR_SEND_INTERVAL_MS, self._motor_send_tick)
 
+    def _heartbeat_tick(self) -> None:
+        self._mqtt_client.send_heartbeat()  # only sent if a MOSP is selected
+        self._heartbeat_job = self.after(HEARTBEAT_INTERVAL_MS, self._heartbeat_tick)
+
     def _on_close(self) -> None:
         self.after_cancel(self._poll_job)
         self.after_cancel(self._motor_job)
+        self.after_cancel(self._heartbeat_job)
         try:
             self._mqtt_client.send_motor(0, 0)
+            self._mqtt_client.send_heartbeat(active=False)  # sign off: no emergency stop
             self._mqtt_client.disconnect()
         except Exception:
             self.logger.exception("Error while shutting down MQTT client")

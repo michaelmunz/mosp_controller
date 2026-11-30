@@ -3,7 +3,7 @@ import re
 
 import pytest
 
-from mosp_controller.topics import ALL_ROBOT_CONFIGURATIONS, Topics, robot_id_from_topic, validate_robot_id
+from mosp_controller.topics import ALL_PLATFORM_CONFIGURATIONS, Topics, platform_id_from_topic, validate_platform_id
 
 SRC_DIR = pathlib.Path(__file__).parent.parent / "src" / "mosp_controller"
 
@@ -31,14 +31,14 @@ def test_generic_topics():
         topics.sensor()
 
 
-def test_all_topics_belong_to_robot():
+def test_all_topics_belong_to_platform():
     topics_a, topics_b = Topics("mosp01"), Topics("mosp02")
     names = [name for name in vars(topics_a) if name.isupper()]
 
     assert names, "no topic attributes found"
     for name in names:
         assert getattr(topics_a, name).startswith("mosp/mosp01/"), name
-        # topics of different robots never collide
+        # topics of different platforms never collide
         assert getattr(topics_a, name) != getattr(topics_b, name), name
 
 
@@ -49,13 +49,13 @@ def test_wildcards():
     assert topics.ALL_PLATFORM_COMMANDS == "mosp/mosp01/cmd/platform/#"
 
 
-def test_all_robot_configurations_matches_configuration_topic():
-    assert ALL_ROBOT_CONFIGURATIONS == "mosp/+/state/configuration"
-    assert ALL_ROBOT_CONFIGURATIONS.replace("+", "mosp01") == Topics("mosp01").CONFIGURATION
+def test_all_platform_configurations_matches_configuration_topic():
+    assert ALL_PLATFORM_CONFIGURATIONS == "mosp/+/state/configuration"
+    assert ALL_PLATFORM_CONFIGURATIONS.replace("+", "mosp01") == Topics("mosp01").CONFIGURATION
 
 
 @pytest.mark.parametrize(
-    "topic, robot_id",
+    "topic, platform_id",
     [
         ("mosp/mosp01/state/configuration", "mosp01"),
         ("mosp/lab-3/sensor/imu", "lab-3"),
@@ -65,22 +65,22 @@ def test_all_robot_configurations_matches_configuration_topic():
         ("", None),
     ],
 )
-def test_robot_id_from_topic(topic: str, robot_id):
-    assert robot_id_from_topic(topic) == robot_id
+def test_platform_id_from_topic(topic: str, platform_id):
+    assert platform_id_from_topic(topic) == platform_id
 
 
-@pytest.mark.parametrize("robot_id", ["mosp01", "mosp_02", "lab-3", "7"])
-def test_valid_robot_id(robot_id: str):
-    assert validate_robot_id(robot_id) == robot_id
-    assert Topics(robot_id).robot_id == robot_id
+@pytest.mark.parametrize("platform_id", ["mosp01", "mosp_02", "lab-3", "7"])
+def test_valid_platform_id(platform_id: str):
+    assert validate_platform_id(platform_id) == platform_id
+    assert Topics(platform_id).platform_id == platform_id
 
 
-@pytest.mark.parametrize("robot_id", ["", "MOSP01", "mosp 01", "mosp/01", "mosp+", "mosp#", "<robot id>", "mösp"])
-def test_invalid_robot_id(robot_id: str):
+@pytest.mark.parametrize("platform_id", ["", "MOSP01", "mosp 01", "mosp/01", "mosp+", "mosp#", "<platform id>", "mösp"])
+def test_invalid_platform_id(platform_id: str):
     with pytest.raises(ValueError):
-        validate_robot_id(robot_id)
+        validate_platform_id(platform_id)
     with pytest.raises(ValueError):
-        Topics(robot_id)
+        Topics(platform_id)
 
 
 def test_no_topic_strings_outside_topics_module():

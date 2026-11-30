@@ -6,7 +6,8 @@ import typing
 
 import paho.mqtt.client as mqtt
 
-from ..mqtt.mqtt_data import MessageDecodeError, MQTTData
+from .. import utils
+from ..mqtt.mqtt_data import MessageDecodeError, MQTTData, OnlineState
 from .bus import MessageHandler, Subscriptions
 
 
@@ -25,15 +26,21 @@ class MqttBus:
     A handler must therefore not block for a long time.
     """
 
-    def __init__(self, host: str, port: int, client_id: str, keepalive: int = 60):
+    def __init__(
+        self, host: str, port: int, client_id: str, keepalive: int = 60, online_topic: typing.Optional[str] = None
+    ):
         """Only creates the bus - the connection is established by connect().
 
         client_id must be unique on the broker: two clients with the same id disconnect each other.
+        online_topic: if given, OnlineState(online=True) is published there (retained) after connecting,
+            and OnlineState(online=False) when disconnecting. online=False is also registered as last
+            will, so the broker publishes it when the connection breaks off (crash, power or WLAN loss).
         """
         self.host = host
         self.port = port
         self.client_id = client_id
         self.keepalive = keepalive
+        self.online_topic = online_topic
         self.logger = logging.getLogger(f"MqttBus<{client_id}>")
         self._subscriptions = Subscriptions(self.logger)
         self._connected = threading.Event()
@@ -53,6 +60,8 @@ class MqttBus:
     def connect(self) -> None:
         """Connect to the broker in the background. Does not fail if the broker is not reachable yet."""
         self.logger.info(f"Connecting to MQTT broker at {self.host}:{self.port} ...")
+        if self.online_topic is not None:
+            self.client.will_set(self.online_topic, self._online_payload(False), qos=1, retain=True)
         self.client.connect_async(self.host, self.port, self.keepalive)
         self.client.loop_start()
 
@@ -65,6 +74,9 @@ class MqttBus:
 
     def disconnect(self) -> None:
         """Disconnect. Messages published before are still sent (disconnect() before loop_stop())."""
+        if self.online_topic is not None and self.is_connected():
+            # a clean disconnect does not trigger the last will: report offline ourselves
+            self.client.publish(self.online_topic, self._online_payload(False), qos=1, retain=True)
         self.client.disconnect()
         self.client.loop_stop()
 
@@ -98,6 +110,10 @@ class MqttBus:
         if self._subscriptions.remove(topic_filter, handler) and self.is_connected():
             self.client.unsubscribe(topic_filter)
 
+    @staticmethod
+    def _online_payload(online: bool) -> str:
+        return OnlineState(timestamp=utils.get_current_timestamp(), online=online).to_json()
+
     # --- paho callbacks (network thread) --------------------------------------------------------
 
     def _on_connect(self, client, userdata, flags, reason_code, properties) -> None:
@@ -113,6 +129,8 @@ class MqttBus:
             for topic, payload in self._pending_retained.items():
                 self.client.publish(topic, payload, retain=True)
             self._pending_retained.clear()
+            if self.online_topic is not None:
+                self.client.publish(self.online_topic, self._online_payload(True), qos=1, retain=True)
             self._connected.set()
 
     def _on_disconnect(self, client, userdata, flags, reason_code, properties) -> None:

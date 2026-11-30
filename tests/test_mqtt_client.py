@@ -8,7 +8,7 @@ import typing
 from mosp_controller.mqtt.mqtt_client import BasicMQTTClient
 from mosp_controller.mqtt.mqtt_data import MQTTData, MotorCommand
 from mosp_controller.remote.gui.app import GuiControllerClient
-from mosp_controller.topics import ALL_ROBOT_CONFIGURATIONS, Topics
+from mosp_controller.topics import ALL_PLATFORM_CONFIGURATIONS, Topics
 
 
 class FakePahoClient:
@@ -100,11 +100,12 @@ def make_gui_client() -> typing.Tuple[GuiControllerClient, FakePahoClient]:
     client = GuiControllerClient.__new__(GuiControllerClient)
     client._queue = queue.Queue()
     client.topics = None
-    fake = without_broker(client, [ALL_ROBOT_CONFIGURATIONS])
+    client.operator_id = "gui-test"
+    fake = without_broker(client, [ALL_PLATFORM_CONFIGURATIONS])
     return client, fake
 
 
-def test_gui_sends_nothing_without_selected_robot():
+def test_gui_sends_nothing_without_selected_platform():
     client, fake = make_gui_client()
 
     client.send_motor(50, 50)
@@ -114,14 +115,14 @@ def test_gui_sends_nothing_without_selected_robot():
     assert fake.published == []
 
 
-def test_gui_select_robot_subscribes_its_topics():
+def test_gui_select_platform_subscribes_its_topics():
     client, fake = make_gui_client()
     topics = Topics("mosp01")
 
-    client.select_robot(topics)
+    client.select_platform(topics)
     client.send_motor(10, -10)
 
-    assert set(fake.subscribed) == set(GuiControllerClient.robot_topics(topics))
+    assert set(fake.subscribed) == set(GuiControllerClient.platform_topics(topics))
     assert [topic for topic, _ in fake.published] == [topics.MOTOR_LEFT, topics.MOTOR_RIGHT]
     assert MQTTData.from_json(fake.published[1][1]) == MotorCommand(
         timestamp=MQTTData.from_json(fake.published[1][1]).timestamp,
@@ -129,12 +130,28 @@ def test_gui_select_robot_subscribes_its_topics():
     )
 
 
-def test_gui_switch_robot():
+def test_gui_switch_platform():
     client, fake = make_gui_client()
     old, new = Topics("mosp01"), Topics("mosp02")
 
-    client.select_robot(old)
-    client.select_robot(new)
+    client.select_platform(old)
+    client.select_platform(new)
 
-    assert set(fake.unsubscribed) == set(GuiControllerClient.robot_topics(old))
-    assert client.topics_to_subscribe == [ALL_ROBOT_CONFIGURATIONS] + GuiControllerClient.robot_topics(new)
+    assert set(fake.unsubscribed) == set(GuiControllerClient.platform_topics(old))
+    # signed off at the old MOSP, so its safety node does not stop it
+    sign_off = [MQTTData.from_json(payload) for topic, payload in fake.published if topic == old.HEARTBEAT]
+    assert [h.active for h in sign_off] == [False]  # type: ignore[attr-defined]
+    assert client.topics_to_subscribe == [ALL_PLATFORM_CONFIGURATIONS] + GuiControllerClient.platform_topics(new)
+
+
+def test_gui_heartbeat():
+    client, fake = make_gui_client()
+    client.send_heartbeat()
+    assert fake.published == []  # nothing selected: no heartbeat
+
+    topics = Topics("mosp01")
+    client.select_platform(topics)
+    client.send_heartbeat()
+
+    heartbeats = [MQTTData.from_json(payload) for topic, payload in fake.published if topic == topics.HEARTBEAT]
+    assert [(h.client_id, h.active) for h in heartbeats] == [("gui-test", True)]  # type: ignore[attr-defined]

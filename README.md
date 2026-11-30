@@ -61,14 +61,14 @@ overrides `config.ini`. Every MOSP needs its own id, so that several platforms c
 
 ## MQTT topics
 
-All topics follow the schema `mosp/<robot_id>/<kind>/<component>[/<detail>]`, defined in
+All topics follow the schema `mosp/<platform_id>/<kind>/<component>[/<detail>]`, defined in
 `src/mosp_controller/topics.py`:
 
 | Kind | Meaning | Examples |
 |---|---|---|
 | `sensor` | measurement from the hardware | `mosp/mosp01/sensor/imu`, `mosp/mosp01/sensor/wheel_rpm/left` |
 | `cmd` | request to a component | `mosp/mosp01/cmd/motor/left`, `mosp/mosp01/cmd/platform/emergency_stop` |
-| `state` | current state (retained) | `mosp/mosp01/state/configuration`, `mosp/mosp01/state/mode` |
+| `state` | current state (retained) | `mosp/mosp01/state/configuration`, `mosp/mosp01/state/mode`, `mosp/mosp01/state/emergency_stop`, `mosp/mosp01/state/online` |
 | `event` | derived information | `mosp/mosp01/event/obstacle` |
 
 Messages are JSON objects with the message type as first field, e.g.
@@ -82,7 +82,7 @@ The project is installed as package `mosp_controller` into `.venv`, which provid
 uv run mosp-gui                                # remote GUI (on the PC)
 uv run mosp-remote-cli                         # remote command line (on the PC)
 uv run mosp-controller --loglevel DEBUG        # controller (normally on the Raspberry Pi)
-uv run mosp-node <node> --id <robot id>        # single nodes, e.g. on the PC (see "Nodes")
+uv run mosp-node <node> --id <platform id>        # single nodes, e.g. on the PC (see "Nodes")
 uv run pytest                                  # tests
 ```
 
@@ -95,7 +95,7 @@ and set the IP address of the MQTT broker, i.e. of the Raspberry Pi (`host`).
 `config_remote.ini` is ignored by git.
 
 The remote configuration contains only the MQTT connection. Every MOSP publishes its own
-configuration (id, max PWM, sensors, ...) retained on `mosp/<robot_id>/state/configuration`.
+configuration (id, max PWM, sensors, ...) retained on `mosp/<platform_id>/state/configuration`.
 The GUI always shows the MOSPs found on the broker in a selection list; commands are only sent
 after a MOSP was selected. The CLI lists them as well, or takes the id directly: `mosp-remote-cli --id mosp01`.
 
@@ -120,13 +120,14 @@ on the Raspberry Pi or on a PC:
 
 | Node | Subscribes | Publishes |
 |---|---|---|
-| `serial_bridge` | `cmd/motor/*`, `cmd/platform/frequency`, `cmd/platform/emergency_stop` | `sensor/*` - translates between the serial protocol and messages, enforces emergency stops |
+| `safety` | `cmd/platform/emergency_stop`, `cmd/platform/heartbeat` | `state/emergency_stop` - decides whether the platform may drive, see [Safety](#safety) |
+| `serial_bridge` | `cmd/motor/*`, `cmd/platform/frequency`, `state/emergency_stop` | `sensor/*` - translates between the serial protocol and messages, enforces emergency stops |
 | `platform` | `cmd/platform/mode` | `state/mode`, sensor frequency at start |
 | `drive` | `cmd/platform/drive` | `cmd/motor/left`, `cmd/motor/right` |
 | `obstacle_detector` | `sensor/ultrasonic` | `event/obstacle` (distance < 400 mm) |
 | `obstacle_avoidance` | `state/mode`, `event/obstacle` | `cmd/platform/emergency_stop` (in mode "avoid obstacles", distance < 200 mm) |
 
-`serial_bridge`, `platform` and `drive` always run in the controller on the Raspberry Pi.
+`safety`, `serial_bridge`, `platform` and `drive` always run in the controller on the Raspberry Pi.
 In addition, the controller starts the nodes listed in `[NODES] run` of `cfg/config.ini`. To run a node on the PC
 instead, remove it from the list on the Raspberry Pi (in `cfg/config_local.ini`, so the change stays
 local) and start it on the PC:
@@ -188,6 +189,36 @@ assert bus.messages(topics.OBSTACLE) == [ObstacleData(distance_mm=200, sources=[
 
 New nodes are added to `NODES` in `src/mosp_controller/nodes/__init__.py`, then they can be started
 with `mosp-node` and listed in `[NODES] run`.
+
+## Safety
+
+The `safety` node is the only place that decides whether the platform may drive. It is a state
+machine with two states, published retained on `state/emergency_stop`:
+
+```
+          emergency stop request (GUI button, obstacle avoidance, CLI "s")
+          heartbeat of an operator missing for 1 s
+ RUNNING ──────────────────────────────────────────────────────────────► STOPPED
+         ◄──────────────────────────────────────────────────────────────
+          release by an operator (GUI button, CLI "f")
+```
+
+- **Latching:** once stopped, the platform stays stopped until an operator releases it - also if
+  the cause (e.g. the obstacle) is gone.
+- **Heartbeat (dead man's switch):** the GUI and the CLI send a heartbeat every 200 ms on
+  `cmd/platform/heartbeat` while they control a MOSP. If the heartbeats stop (WLAN lost, GUI crashed),
+  the platform is stopped. Closing the GUI or switching to another MOSP signs off, then no stop is
+  triggered. (The last will of MQTT alone would be too slow: the broker notices a lost WLAN only after
+  1.5 x keepalive, i.e. up to 90 s.)
+- **Enforcement:** the `serial_bridge` follows `state/emergency_stop`: it sets the motors to PWM 0 and
+  ignores motor commands while stopped. At start it also sets the motors to 0, in case the
+  microcontroller still runs them after a crash of the Raspberry Pi.
+- **Online state:** the controller publishes `state/online` (retained, with "offline" as MQTT last will),
+  so the GUI marks switched off MOSPs as offline.
+- The emergency stop button of the GUI is available in every mode.
+
+Note: the microcontroller itself should also stop the motors if it receives no command for some time -
+that is the only protection if the Raspberry Pi crashes while driving.
 
 ## Project structure
 

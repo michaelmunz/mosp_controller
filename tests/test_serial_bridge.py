@@ -8,6 +8,7 @@ import pytest
 from mosp_controller.core import InMemoryBus
 from mosp_controller.mqtt.mqtt_data import (
     EmergencyStopCommand,
+    EmergencyStopState,
     IMUData,
     MotorCommand,
     PlatformFrequencyCommand,
@@ -82,6 +83,7 @@ def serial() -> FakeSerial:
 def bridge(bus: InMemoryBus, topics: Topics, serial: FakeSerial) -> SerialBridge:
     node = SerialBridge(bus, topics, serial)
     node.start()
+    serial.written.clear()  # frames written at start, see test_motors_stopped_at_start
     return node
 
 
@@ -162,7 +164,7 @@ def written_pwm(serial: FakeSerial) -> typing.List[typing.Tuple[int, int]]:
 
 
 def test_emergency_stop_stops_motors(bridge: SerialBridge, bus: InMemoryBus, topics: Topics, serial: FakeSerial):
-    bus.publish(topics.EMERGENCY_STOP, EmergencyStopCommand(timestamp=1, reason="test"))
+    bus.publish(topics.EMERGENCY_STOP_STATE, EmergencyStopState(timestamp=1, active=True, reason="test"))
 
     # both motors to PWM 0, each sent twice
     assert sorted(written_pwm(serial)) == [(0x0200, 0), (0x0200, 0), (0x0201, 0), (0x0201, 0)]
@@ -172,7 +174,7 @@ def test_emergency_stop_stops_motors(bridge: SerialBridge, bus: InMemoryBus, top
 def test_motor_commands_ignored_during_emergency_stop(
     bridge: SerialBridge, bus: InMemoryBus, topics: Topics, serial: FakeSerial
 ):
-    bus.publish(topics.EMERGENCY_STOP, EmergencyStopCommand(timestamp=1, reason="test"))
+    bus.publish(topics.EMERGENCY_STOP_STATE, EmergencyStopState(timestamp=1, active=True, reason="test"))
     serial.written.clear()
 
     bus.publish(topics.MOTOR_LEFT, MotorCommand(timestamp=2, pwm=80))
@@ -184,11 +186,27 @@ def test_motor_commands_ignored_during_emergency_stop(
 
 
 def test_emergency_stop_release(bridge: SerialBridge, bus: InMemoryBus, topics: Topics, serial: FakeSerial):
-    bus.publish(topics.EMERGENCY_STOP, EmergencyStopCommand(timestamp=1, reason="test"))
-    bus.publish(topics.EMERGENCY_STOP, EmergencyStopCommand(timestamp=2, reason="release", active=False))
+    bus.publish(topics.EMERGENCY_STOP_STATE, EmergencyStopState(timestamp=1, active=True, reason="test"))
+    bus.publish(topics.EMERGENCY_STOP_STATE, EmergencyStopState(timestamp=2, active=False, reason="release"))
     serial.written.clear()
 
     bus.publish(topics.MOTOR_RIGHT, MotorCommand(timestamp=3, pwm=80))
 
     assert written_pwm(serial) == [(0x0201, 80)]
     assert not bridge.emergency_stop_active
+
+
+def test_motors_stopped_at_start(bus: InMemoryBus, topics: Topics, serial: FakeSerial):
+    """After a crash of the Raspberry Pi the motors may still run: the bridge stops them at start."""
+    SerialBridge(bus, topics, serial).start()
+
+    assert sorted(written_pwm(serial)) == [(0x0200, 0), (0x0200, 0), (0x0201, 0), (0x0201, 0)]
+
+
+def test_emergency_stop_requests_are_not_enforced_directly(
+    bridge: SerialBridge, bus: InMemoryBus, topics: Topics, serial: FakeSerial
+):
+    """The bridge follows only the state of the safety node, not the requests."""
+    bus.publish(topics.EMERGENCY_STOP, EmergencyStopCommand(timestamp=1, reason="test"))
+
+    assert serial.written == [] and not bridge.emergency_stop_active

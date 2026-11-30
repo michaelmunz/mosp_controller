@@ -2,6 +2,7 @@
 
 Creates the nodes and connects them to one shared MQTT bus:
 
+    safety          emergency stop state machine, heartbeat watchdog of the operators
     serial_bridge   microcontroller (serial interface) <-> messages, see protocol.py
     platform        mode of the platform (state/mode), sensor frequency
     drive           driving commands -> motor commands
@@ -21,6 +22,7 @@ from mosp_controller.mqtt.mqtt_data import MOSPConfiguration
 from mosp_controller.nodes.drive import DriveNode
 from mosp_controller.nodes.platform_node import PlatformNode
 from mosp_controller.nodes.runner import create_nodes
+from mosp_controller.nodes.safety import SafetyNode
 from mosp_controller.nodes.serial_bridge import SerialBridge
 from mosp_controller.protocol import ACTUATORS, SENSORS
 from mosp_controller.serial_interface.serial_interface import SerialInterface
@@ -70,7 +72,7 @@ def start_docker_broker(logger: logging.Logger) -> None:
 def describe(topics: Topics, nodes: list[Node]) -> MOSPConfiguration:
     """Configuration of this MOSP, published retained for the GUI and other clients."""
     return MOSPConfiguration(
-        robot_id=topics.robot_id,
+        platform_id=topics.platform_id,
         max_pwm=config.CONFIG.max_pwm,
         sensors=[
             {"sensor_id": s.name, "topic": getattr(topics, s.topic), "type": s.message_type.__name__} for s in SENSORS
@@ -87,16 +89,16 @@ def describe(topics: Topics, nodes: list[Node]) -> MOSPConfiguration:
 def main(loglevel, config_filename: str = config.PLATFORM_CONFIG_FILE, start_broker: bool = USE_DOCKERIZED):
     logging.basicConfig(level=loglevel)
 
-    # config_local.ini (written by setup_local.sh) contains the robot_id of this MOSP.
+    # config_local.ini (written by setup_local.sh) contains the platform_id of this MOSP.
     # It belongs to the default configuration: a file given with --config is used as it is.
     local_filename = (
         config.LOCAL_CONFIG_FILE if os.path.abspath(config_filename) == config.PLATFORM_CONFIG_FILE else None
     )
     cfg = config.Configuration.load_from_file(config_filename, local_filename=local_filename)
-    topics = Topics(cfg.robot_id)
+    topics = Topics(cfg.platform_id)
 
     logger = logging.getLogger(__name__)
-    logger.info(f"Starting main controller of MOSP '{topics.robot_id}' (topics: {topics.prefix}/...)")
+    logger.info(f"Starting main controller of MOSP '{topics.platform_id}' (topics: {topics.prefix}/...)")
 
     if start_broker:
         start_docker_broker(logger)
@@ -107,9 +109,12 @@ def main(loglevel, config_filename: str = config.PLATFORM_CONFIG_FILE, start_bro
     # serial interface for Raspi UART (GPIO RX/TX)
     serial = SerialInterface(timeout=1)
 
-    # all nodes share one MQTT connection
-    bus = MqttBus(cfg.mqtt_host, cfg.mqtt_port, client_id=f"{topics.robot_id}-controller")
+    # all nodes share one MQTT connection; state/online tells the GUI whether the controller runs
+    bus = MqttBus(
+        cfg.mqtt_host, cfg.mqtt_port, client_id=f"{topics.platform_id}-controller", online_topic=topics.ONLINE
+    )
     nodes: list[Node] = [
+        SafetyNode(bus, topics),
         SerialBridge(bus, topics, serial),
         PlatformNode(bus, topics, frequency_hz=120),
         DriveNode(bus, topics, cfg.wheel_diameter_mm, cfg.wheel_base_mm, cfg.max_pwm),

@@ -31,17 +31,17 @@ def create_nodes(names: typing.Iterable[str], bus: MessageBus, topics: Topics) -
     return nodes
 
 
-def run(names: typing.List[str], robot_id: str, host: str, port: int, stop_event: threading.Event) -> None:
+def run(names: typing.List[str], platform_id: str, host: str, port: int, stop_event: threading.Event) -> None:
     """Run the nodes until stop_event is set."""
     logger = logging.getLogger(__name__)
-    topics = Topics(robot_id)
+    topics = Topics(platform_id)
     # random suffix: unique client id, also if the same nodes are started twice
-    bus = MqttBus(host, port, client_id=f"{robot_id}-nodes-{uuid.uuid4().hex[:6]}")
+    bus = MqttBus(host, port, client_id=f"{platform_id}-nodes-{uuid.uuid4().hex[:6]}")
     nodes = create_nodes(names, bus, topics)
     for node in nodes:
         node.start()
     bus.connect()
-    logger.info(f"Running {', '.join(names)} for MOSP '{robot_id}' (Ctrl+C to stop)")
+    logger.info(f"Running {', '.join(names)} for MOSP '{platform_id}' (Ctrl+C to stop)")
     try:
         # wait with timeout: on Windows, an endless wait() cannot be interrupted with Ctrl+C
         while not stop_event.wait(0.5):
@@ -58,7 +58,7 @@ def cli() -> None:
     parser.add_argument(
         "nodes", nargs="+", choices=sorted(NODES), metavar="node", help=f"one or more of: {', '.join(sorted(NODES))}"
     )
-    parser.add_argument("--id", dest="robot_id", required=True, help="id of the MOSP, e.g. mosp01")
+    parser.add_argument("--id", dest="platform_id", required=True, help="id of the MOSP, e.g. mosp01")
     parser.add_argument(
         "--config",
         default=config.REMOTE_CONFIG_FILE,
@@ -71,7 +71,7 @@ def cli() -> None:
     broker = config.RemoteConfiguration(args.config)
     stop_event = threading.Event()
     try:
-        run(args.nodes, args.robot_id, broker.mqtt_host, broker.mqtt_port, stop_event)
+        run(args.nodes, args.platform_id, broker.mqtt_host, broker.mqtt_port, stop_event)
     except KeyboardInterrupt:
         pass
 

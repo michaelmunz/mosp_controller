@@ -5,7 +5,7 @@ import typing
 
 from ..core.bus import MessageBus
 from ..core.node import Node
-from ..mqtt.mqtt_data import ControlCommand, EmergencyStopCommand
+from ..mqtt.mqtt_data import ControlCommand, EmergencyStopState
 from ..protocol import ACTUATORS, SENSORS, Actuator, Sensor
 from ..topics import Topics
 
@@ -30,12 +30,13 @@ class SerialBridge(Node):
       - commands for the ACTUATORS are encoded and sent to the microcontroller
 
     Emergency stop: the bridge is the last software stage before the hardware, so it enforces
-    emergency stops. When an active EmergencyStopCommand arrives, every actuator with a safe_command
-    (the motors) is brought into its safe state, and further commands for it are ignored until the
-    emergency stop is released. Who triggers an emergency stop (GUI, obstacle avoidance, ...) is
-    not the business of the bridge.
+    emergency stops. The safety node decides, the bridge follows its state on state/emergency_stop:
+    when it becomes active, every actuator with a safe_command (the motors) is brought into its safe
+    state, and further commands for it are ignored until the state is inactive again.
+    At start, the bridge also brings these actuators into their safe state: after a crash of the
+    Raspberry Pi, the microcontroller may still run the motors with the last PWM value.
 
-    Subscribes:  topics of the ACTUATORS, cmd/platform/emergency_stop
+    Subscribes:  topics of the ACTUATORS, state/emergency_stop
     Publishes:   topics of the SENSORS
     """
 
@@ -59,6 +60,8 @@ class SerialBridge(Node):
         self._lock = threading.Lock()
 
     def start(self) -> None:
+        with self._lock:
+            self._write_safe_commands()
         for code in self.sensors:
             self.serial.register_client(self, code)
         for actuator in self.actuators:
@@ -69,7 +72,7 @@ class SerialBridge(Node):
                 lambda command, actuator=actuator: self.on_command(actuator, command),
                 actuator.message_type,
             )
-        self.subscribe(self.topics.EMERGENCY_STOP, self.on_emergency_stop, EmergencyStopCommand)
+        self.subscribe(self.topics.EMERGENCY_STOP_STATE, self.on_emergency_stop, EmergencyStopState)
 
     # --- microcontroller -> bus ---------------------------------------------------------------------
 
@@ -96,19 +99,23 @@ class SerialBridge(Node):
                 return
             self._write(actuator, command)
 
-    def on_emergency_stop(self, command: EmergencyStopCommand) -> None:
+    def on_emergency_stop(self, state: EmergencyStopState) -> None:
         with self._lock:
-            if command.active:
-                self.logger.warning(f"Emergency stop ({command.reason})")
-                for actuator in self.actuators:
-                    if actuator.safe_command is not None:
-                        # sent twice: a single lost frame must not leave a motor running
-                        safe = actuator.safe_command()
-                        self._write(actuator, safe)
-                        self._write(actuator, safe)
+            if state.active:
+                self.logger.warning(f"Emergency stop ({state.reason})")
+                self._write_safe_commands()
             elif self.emergency_stop_active:
-                self.logger.info(f"Emergency stop released ({command.reason})")
-            self.emergency_stop_active = command.active
+                self.logger.info(f"Emergency stop released ({state.reason})")
+            self.emergency_stop_active = state.active
+
+    def _write_safe_commands(self) -> None:
+        """Bring all actuators with a safe_command into their safe state (call with self._lock held)."""
+        for actuator in self.actuators:
+            if actuator.safe_command is not None:
+                # sent twice: a single lost frame must not leave a motor running
+                safe = actuator.safe_command()
+                self._write(actuator, safe)
+                self._write(actuator, safe)
 
     def _write(self, actuator: Actuator, command: ControlCommand) -> None:
         frame = actuator.message_type.to_bytes(command, code=actuator.code)  # type: ignore[attr-defined]

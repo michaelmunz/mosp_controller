@@ -20,47 +20,47 @@ def write(path: pathlib.Path, content: str) -> str:
     return str(path)
 
 
-def test_robot_id_from_config_file(tmp_path: pathlib.Path):
-    filename = write(tmp_path / "config.ini", BASE_CONFIG + "\n[MOSP]\nrobot_id = mosp01\n")
+def test_platform_id_from_config_file(tmp_path: pathlib.Path):
+    filename = write(tmp_path / "config.ini", BASE_CONFIG + "\n[MOSP]\nplatform_id = mosp01\n")
 
     configuration = Configuration.load_from_file(filename)
 
-    assert configuration.robot_id == "mosp01"
+    assert configuration.platform_id == "mosp01"
     assert configuration.mqtt_host == "localhost"
     assert configuration.max_pwm == 127
     assert config.CONFIG is configuration
 
 
 def test_local_config_overrides_config_file(tmp_path: pathlib.Path):
-    filename = write(tmp_path / "config.ini", BASE_CONFIG + "\n[MOSP]\nrobot_id = mosp01\n")
-    local = write(tmp_path / "config_local.ini", "[MOSP]\nrobot_id = mosp07\n")
+    filename = write(tmp_path / "config.ini", BASE_CONFIG + "\n[MOSP]\nplatform_id = mosp01\n")
+    local = write(tmp_path / "config_local.ini", "[MOSP]\nplatform_id = mosp07\n")
 
     configuration = Configuration(filename, local_filename=local)
 
-    assert configuration.robot_id == "mosp07"
+    assert configuration.platform_id == "mosp07"
     assert configuration.mqtt_host == "localhost"  # values not in the local file are kept
 
 
 def test_missing_local_config_is_ignored(tmp_path: pathlib.Path):
-    filename = write(tmp_path / "config.ini", BASE_CONFIG + "\n[MOSP]\nrobot_id = mosp01\n")
+    filename = write(tmp_path / "config.ini", BASE_CONFIG + "\n[MOSP]\nplatform_id = mosp01\n")
 
     configuration = Configuration(filename, local_filename=str(tmp_path / "does_not_exist.ini"))
 
-    assert configuration.robot_id == "mosp01"
+    assert configuration.platform_id == "mosp01"
 
 
-def test_missing_robot_id(tmp_path: pathlib.Path):
+def test_missing_platform_id(tmp_path: pathlib.Path):
     filename = write(tmp_path / "config.ini", BASE_CONFIG)
 
     with pytest.raises(ConfigurationError, match="setup_local.sh"):
         Configuration(filename)
 
 
-@pytest.mark.parametrize("robot_id", ["<robot id>", "MOSP 01", "mosp/01"])
-def test_invalid_robot_id(tmp_path: pathlib.Path, robot_id: str):
-    filename = write(tmp_path / "config.ini", BASE_CONFIG + f"\n[MOSP]\nrobot_id = {robot_id}\n")
+@pytest.mark.parametrize("platform_id", ["<platform id>", "MOSP 01", "mosp/01"])
+def test_invalid_platform_id(tmp_path: pathlib.Path, platform_id: str):
+    filename = write(tmp_path / "config.ini", BASE_CONFIG + f"\n[MOSP]\nplatform_id = {platform_id}\n")
 
-    with pytest.raises(ConfigurationError, match="Invalid robot id"):
+    with pytest.raises(ConfigurationError, match="Invalid platform id"):
         Configuration(filename)
 
 
@@ -69,9 +69,9 @@ def test_missing_config_file(tmp_path: pathlib.Path):
         Configuration(str(tmp_path / "missing.ini"))
 
 
-def test_shipped_platform_config_has_no_robot_id():
-    """config.ini contains no robot id - it is set locally by setup_local.sh in config_local.ini."""
-    with pytest.raises(ConfigurationError, match="Missing entry 'robot_id'"):
+def test_shipped_platform_config_has_no_platform_id():
+    """config.ini contains no platform id - it is set locally by setup_local.sh in config_local.ini."""
+    with pytest.raises(ConfigurationError, match="Missing entry 'platform_id'"):
         Configuration(config.PLATFORM_CONFIG_FILE)
 
 
@@ -130,7 +130,7 @@ def test_missing_remote_config_gives_hint():
 
 
 def test_nodes_default(tmp_path: pathlib.Path):
-    filename = write(tmp_path / "config.ini", BASE_CONFIG + "\n[MOSP]\nrobot_id = mosp01\n")
+    filename = write(tmp_path / "config.ini", BASE_CONFIG + "\n[MOSP]\nplatform_id = mosp01\n")
 
     assert Configuration(filename).nodes == ["obstacle_detector", "obstacle_avoidance"]
 
@@ -138,12 +138,12 @@ def test_nodes_default(tmp_path: pathlib.Path):
 def test_nodes_overridden_locally(tmp_path: pathlib.Path):
     """A node is moved to the PC by removing it from the list in config_local.ini."""
     filename = write(tmp_path / "config.ini", BASE_CONFIG + "\n[NODES]\nrun = obstacle_detector, obstacle_avoidance\n")
-    local = write(tmp_path / "config_local.ini", "[MOSP]\nrobot_id = mosp01\n[NODES]\nrun = obstacle_detector\n")
+    local = write(tmp_path / "config_local.ini", "[MOSP]\nplatform_id = mosp01\n[NODES]\nrun = obstacle_detector\n")
 
     assert Configuration(filename, local_filename=local).nodes == ["obstacle_detector"]
 
 
 def test_no_nodes(tmp_path: pathlib.Path):
-    filename = write(tmp_path / "config.ini", BASE_CONFIG + "\n[MOSP]\nrobot_id = mosp01\n[NODES]\nrun =\n")
+    filename = write(tmp_path / "config.ini", BASE_CONFIG + "\n[MOSP]\nplatform_id = mosp01\n[NODES]\nrun =\n")
 
     assert Configuration(filename).nodes == []

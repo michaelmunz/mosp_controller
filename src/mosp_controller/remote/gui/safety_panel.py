@@ -3,20 +3,17 @@ import tkinter as tk
 from tkinter import ttk
 import typing
 
-from mosp_controller.mqtt.mqtt_data import EmergencyStopCommand, ObstacleData
+from mosp_controller.mqtt.mqtt_data import EmergencyStopState, ObstacleData
 
 
 class EmergencyStopPanel(ttk.Frame):
-    """Notstop-Button plus Anzeige des zuletzt empfangenen EmergencyStopCommand,
-    unabhängig davon ob er lokal ausgelöst oder von anderswo (z.B. Hindernisvermeidung)
-    gesendet wurde.
+    """Notstop-Button plus Anzeige des Notstopp-Zustands der Plattform.
 
-    Der Button ist ein Toggle: ein erster Klick löst den Notstop aus
-    (active=True), ein erneuter Klick hebt ihn wieder auf (active=False) und
-    der Button kehrt zur normalen Darstellung zurück. Der Zustand wird aus dem
-    zuletzt empfangenen EmergencyStopCommand übernommen (statt lokal
-    mitgezählt), damit ein von woanders gesendeter Notstop den Button
-    ebenfalls als aktiv anzeigt.
+    Der Button ist ein Toggle: ein erster Klick fordert den Notstop an (active=True),
+    ein erneuter Klick gibt ihn wieder frei (active=False). Ob gestoppt ist, entscheidet
+    der Safety-Node; angezeigt wird sein Zustand (EmergencyStopState auf state/emergency_stop),
+    nicht ein lokal mitgezählter. So wird auch ein Notstopp angezeigt, den jemand anderes
+    ausgelöst hat (z.B. die Hindernisvermeidung oder ein verlorener Heartbeat).
     """
 
     _COLORS_INACTIVE = {"background": "#888888", "foreground": "#cc3333"}
@@ -52,7 +49,7 @@ class EmergencyStopPanel(ttk.Frame):
     def set_enabled(self, enabled: bool) -> None:
         self._button.configure(state="normal" if enabled else "disabled")
 
-    def show_stop(self, command: EmergencyStopCommand) -> None:
+    def show_stop(self, command: EmergencyStopState) -> None:
         self._active = command.active
         self._apply_colors(self._COLORS_ACTIVE if self._active else self._COLORS_INACTIVE)
         self._status_var.set(command.reason if self._active else "")
