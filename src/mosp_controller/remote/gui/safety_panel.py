@@ -18,7 +18,7 @@ class EmergencyStopPanel(ttk.Frame):
     ausgelöst hat (z.B. ein verlorener Heartbeat oder eine andere GUI).
     """
 
-    _COLORS_INACTIVE = {"background": "#888888", "foreground": "#cc3333"}
+    _COLORS_INACTIVE = {"background": "#FFFFFF", "foreground": "#cc3333"}
     _COLORS_ACTIVE = {"background": "#cc3333", "foreground": "#ffffff"}
 
     def __init__(self, master, on_toggle: typing.Callable[[bool], None], **kwargs):
