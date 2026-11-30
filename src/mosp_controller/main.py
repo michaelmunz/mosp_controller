@@ -118,7 +118,7 @@ def main(loglevel, config_filename: str = config.PLATFORM_CONFIG_FILE, start_bro
         SafetyNode(bus, topics),
         SerialBridge(bus, topics, serial, guards=[MotorGuard()]),
         PlatformNode(bus, topics, frequency_hz=120),
-        DriveNode(bus, topics, cfg.wheel_diameter_mm, cfg.wheel_base_mm, cfg.max_pwm),
+        DriveNode(bus, topics, cfg.wheel_diameter_mm, cfg.wheel_base_mm, cfg.max_pwm, cfg.max_wheel_rpm),
     ]
     nodes += create_nodes(cfg.nodes, bus, topics)
     logger.info(f"Starting nodes: {', '.join(node.name for node in nodes)}")

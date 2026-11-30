@@ -1,5 +1,7 @@
 """Tests of the nodes, with an InMemoryBus - no broker, no hardware."""
 
+import math
+
 import pytest
 
 from mosp_controller.core import InMemoryBus
@@ -11,7 +13,7 @@ from mosp_controller.mqtt.mqtt_data import (
     UltrasonicData,
 )
 from mosp_controller.nodes import NODES, ObstacleAvoidance, ObstacleDetector
-from mosp_controller.nodes.drive import DriveNode
+from mosp_controller.nodes.drive import DriveNode, limit_wheel_speeds, wheel_speeds
 from mosp_controller.nodes.platform_node import PlatformNode
 from mosp_controller.nodes.runner import create_nodes
 from mosp_controller.topics import Topics
@@ -261,20 +263,56 @@ def test_platform_mode_enables_obstacle_avoidance(bus: InMemoryBus, topics: Topi
 # --- DriveNode ---------------------------------------------------------------------------------------------
 
 
+# Numbers that are easy to check by hand: a wheel with 100 mm diameter at 60 rpm (one revolution
+# per second) moves by its circumference: MAX_SPEED = pi * 0.1 m/s at PWM 100.
+MAX_SPEED = math.pi * 0.1
+
+
+def drive_node(bus: InMemoryBus, topics: Topics) -> DriveNode:
+    return DriveNode(bus, topics, wheel_diameter_mm=100, wheel_base_mm=200, max_pwm=100, max_wheel_rpm=60)
+
+
+def test_wheel_speeds():
+    assert wheel_speeds(0.3, 0.0, wheel_base_m=0.2) == (0.3, 0.3)  # straight ahead
+    assert wheel_speeds(0.0, 1.0, wheel_base_m=0.2) == (-0.1, 0.1)  # turning left on the spot
+    assert wheel_speeds(0.3, -1.0, wheel_base_m=0.2) == pytest.approx((0.4, 0.2))  # right curve
+
+
+def test_limit_wheel_speeds_keeps_the_curve():
+    assert limit_wheel_speeds(0.2, 0.1, max_speed=0.5) == (0.2, 0.1)  # fast enough: unchanged
+    assert limit_wheel_speeds(1.0, 0.5, max_speed=0.5) == (0.5, 0.25)  # same ratio, i.e. same curve
+    assert limit_wheel_speeds(-1.0, 0.5, max_speed=0.5) == (-0.5, 0.25)
+
+
+@pytest.mark.parametrize(
+    "velocity, angular_velocity, expected",
+    [
+        (0.0, 0.0, (0, 0)),
+        (MAX_SPEED / 2, 0.0, (50, 50)),  # half speed forward
+        (-MAX_SPEED, 0.0, (-100, -100)),  # full speed backwards
+        (0.0, MAX_SPEED / 2 / 0.1, (-50, 50)),  # turning left on the spot: wheels at half speed
+        (0.0, -MAX_SPEED / 2 / 0.1, (50, -50)),  # turning right on the spot
+        (10.0, 0.0, (100, 100)),  # too fast: limited to max_pwm
+        (MAX_SPEED, MAX_SPEED / 0.1, (0, 100)),  # left wheel would be 0, right 2 x MAX_SPEED: scaled
+    ],
+)
+def test_drive_motor_pwm(
+    bus: InMemoryBus, topics: Topics, velocity: float, angular_velocity: float, expected: tuple[int, int]
+):
+    assert drive_node(bus, topics).motor_pwm(velocity, angular_velocity) == expected
+
+
 def test_drive_publishes_motor_commands(bus: InMemoryBus, topics: Topics):
-    DriveNode(bus, topics, wheel_diameter_mm=65, wheel_base_mm=130, max_pwm=127).start()
+    drive_node(bus, topics).start()
 
-    bus.publish(topics.PLATFORM_DRIVE, PlatformKinematicCommand(timestamp=1, velocity=0.5, angular_velocity=0.0))
+    bus.publish(
+        topics.PLATFORM_DRIVE, PlatformKinematicCommand(timestamp=1, velocity=-MAX_SPEED / 2, angular_velocity=0.0)
+    )
 
-    left, right = bus.messages(topics.MOTOR_LEFT), bus.messages(topics.MOTOR_RIGHT)
-    assert len(left) == 1 and len(right) == 1
-    # TODO: replace by tests of the correct kinematics; the current conversion is not correct yet
-    assert left[0].pwm == right[0].pwm == 50  # type: ignore[attr-defined]
+    assert [m.pwm for m in bus.messages(topics.MOTOR_LEFT)] == [-50]  # type: ignore[attr-defined]
+    assert [m.pwm for m in bus.messages(topics.MOTOR_RIGHT)] == [-50]  # type: ignore[attr-defined]
 
 
-def test_drive_limits_pwm(bus: InMemoryBus, topics: Topics):
-    drive = DriveNode(bus, topics, wheel_diameter_mm=65, wheel_base_mm=130, max_pwm=127)
-
-    for velocity, angular in [(100.0, 0.0), (-100.0, 0.0), (0.5, 5.0), (0.5, -5.0)]:
-        left, right = drive.motor_pwm(velocity, angular)
-        assert 0 <= left <= 127 and 0 <= right <= 127
+def test_drive_rejects_invalid_parameters(bus: InMemoryBus, topics: Topics):
+    with pytest.raises(ValueError):
+        DriveNode(bus, topics, wheel_diameter_mm=0, wheel_base_mm=200, max_pwm=100, max_wheel_rpm=60)

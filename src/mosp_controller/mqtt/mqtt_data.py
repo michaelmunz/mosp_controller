@@ -166,12 +166,11 @@ class PlatformFrequencyCommand(ControlCommand):
 
 
 class PlatformKinematicCommand(ControlCommand):
-    """Command to control the kinematics of the two-wheel differential drive platform.
-    It contains the velocity and the angular velocity of the platform, which will be converted to left and right motor commands by the platform actor.
+    """Driving command for the platform, converted into motor commands by the drive node.
 
     Attributes:
-        velocity: The linear velocity of the platform in m/s.
-        angular_velocity: The angular velocity of the platform in rad/s.
+        velocity: velocity of the platform in m/s, positive = forward
+        angular_velocity: angular velocity in rad/s, positive = counterclockwise (turning left)
     """
 
     velocity: float  # in m/s

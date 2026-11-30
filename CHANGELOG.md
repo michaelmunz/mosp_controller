@@ -35,6 +35,8 @@ and the GUI must be updated together, on the Raspberry Pi run `./setup_local.sh`
   least threshold + hysteresis (250 mm); the GUI shows the block
 - Installable package built with uv; the Raspberry Pi installs with pip from `requirements-pi.txt`
 - Python 3.11 or newer required (Pillow 13, which fixes security issues, needs it)
+- Drive node: correct kinematics of the differential drive, driving backwards possible, the
+  curve is kept when a wheel would be too fast; new setting `[PLATFORM] max_wheel_rpm`
 - Messages carry their type in the JSON field `type` (was `classname`)
 - Configuration files in `src/mosp_controller/cfg/`; the remote configuration contains only the
   MQTT connection

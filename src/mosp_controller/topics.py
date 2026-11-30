@@ -144,7 +144,7 @@ TOPIC_TABLE = [
     ("MOTOR_RIGHT",           MotorCommand,              False, "PWM of the right motor (-max_pwm .. max_pwm); a retained 0 is sent by the safety node at start"),
     ("PLATFORM_FREQUENCY",    PlatformFrequencyCommand,  True,  "Frequency of the sensor data sent by the microcontroller"),
     ("PLATFORM_MODE",         AutonomousModeCommand,     False, "Request to change the mode"),
-    ("PLATFORM_DRIVE",        PlatformKinematicCommand,  False, "Driving command: velocity and angular velocity"),
+    ("PLATFORM_DRIVE",        PlatformKinematicCommand,  False, "Driving command: velocity (m/s) and angular velocity (rad/s), converted by the drive node"),
     ("EMERGENCY_STOP",        EmergencyStopCommand,      False, "Request to stop or release the platform, decided by the safety node"),
     ("HEARTBEAT",             Heartbeat,                 False, "Sign of life of an operator (GUI, CLI); missing heartbeats stop the platform"),
     ("CONFIGURATION",         MOSPConfiguration,         True,  "Configuration of the platform: id, max PWM, sensors, nodes"),

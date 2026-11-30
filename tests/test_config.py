@@ -164,3 +164,11 @@ def test_max_pwm_out_of_range(tmp_path: pathlib.Path, max_pwm: int):
 
     with pytest.raises(ConfigurationError, match="max_pwm"):
         Configuration(filename)
+
+
+def test_max_wheel_rpm(tmp_path: pathlib.Path):
+    base = "[MQTT]\nhost = localhost\n[MOSP]\nplatform_id = mosp01\n"
+    assert Configuration(write(tmp_path / "default.ini", base)).max_wheel_rpm == 200
+    assert Configuration(write(tmp_path / "set.ini", base + "[PLATFORM]\nmax_wheel_rpm = 150\n")).max_wheel_rpm == 150
+    with pytest.raises(ConfigurationError, match="max_wheel_rpm"):
+        Configuration(write(tmp_path / "invalid.ini", base + "[PLATFORM]\nmax_wheel_rpm = 0\n"))
