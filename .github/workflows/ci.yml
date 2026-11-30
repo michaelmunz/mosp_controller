@@ -1,4 +1,4 @@
-# Continuous integration: runs on every push to master/main and on every pull request.
+# Continuous integration: runs on every push to main and on every pull request.
 #
 #   lint         ruff check + format, lock file and requirements-pi.txt up to date
 #   test         unit and integration tests on Linux against a real Mosquitto broker,
@@ -9,7 +9,7 @@ name: CI
 
 on:
   push:
-    branches: [master, main]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 

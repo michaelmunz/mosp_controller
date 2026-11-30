@@ -1,5 +1,5 @@
 # Documentation: build with Sphinx on every push and pull request (warnings are errors),
-# publish on GitHub Pages on every push to master/main.
+# publish on GitHub Pages on every push to main.
 #
 # One-time setup in the repository: Settings -> Pages -> Build and deployment -> Source: "GitHub Actions".
 
@@ -7,7 +7,7 @@ name: Docs
 
 on:
   push:
-    branches: [master, main]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -43,7 +43,7 @@ jobs:
           path: docs/_build/html
 
   deploy:
-    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     permissions:
