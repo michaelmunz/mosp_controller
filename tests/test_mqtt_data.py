@@ -100,6 +100,7 @@ def test_from_json_accepts_bytes():
         pytest.param('{"type": ["MotorCommand"]}', id="type is not a string"),
         pytest.param('{"type": "MotorCommand", "timestamp": 1}', id="missing field"),
         pytest.param('{"type": "MotorCommand", "timestamp": 1, "pwm": "fast"}', id="wrong field type"),
+        pytest.param('{"type": "MotorCommand", "timestamp": 1, "pwm": 200}', id="pwm out of range"),
     ],
 )
 def test_from_json_rejects_invalid_payload(payload: typing.Union[str, bytes]):
@@ -129,3 +130,15 @@ def test_duplicate_message_type_is_rejected():
 
         class MotorCommand(MQTTData):  # same name as the existing MotorCommand  # noqa: F811
             pwm: int
+
+
+@pytest.mark.parametrize("pwm", [-127, -1, 0, 1, 127])
+def test_motor_command_valid_pwm(pwm: int):
+    assert MotorCommand(timestamp=1, pwm=pwm).pwm == pwm
+
+
+@pytest.mark.parametrize("pwm", [-1000, -128, 128, 200, 255, 256])
+def test_motor_command_rejects_pwm_out_of_range(pwm: int):
+    """A larger PWM would flip the direction bit in the serial protocol."""
+    with pytest.raises(ValueError):
+        MotorCommand(timestamp=1, pwm=pwm)

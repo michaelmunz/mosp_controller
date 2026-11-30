@@ -210,3 +210,19 @@ def test_emergency_stop_requests_are_not_enforced_directly(
     bus.publish(topics.EMERGENCY_STOP, EmergencyStopCommand(timestamp=1, reason="test"))
 
     assert serial.written == [] and not bridge.emergency_stop_active
+
+
+@pytest.mark.parametrize(
+    "pwm, pwm_byte",
+    [(0, 0x00), (1, 0x01), (127, 0x7F), (-1, 0x81), (-127, 0xFF)],
+)
+def test_motor_frame_encoding(pwm: int, pwm_byte: int):
+    """Highest bit: direction (set for negative PWM), lower 7 bits: magnitude."""
+    assert MotorCommand.to_bytes(MotorCommand(timestamp=1, pwm=pwm), code=0x0200) == bytes([0x00, 0x02, pwm_byte])
+
+
+def test_motor_frame_rejects_out_of_range_pwm():
+    """Even if a MotorCommand bypassed the validation, no frame with a flipped direction is sent."""
+    command = MotorCommand.model_construct(timestamp=1, pwm=200)  # model_construct: no validation
+    with pytest.raises(ValueError):
+        MotorCommand.to_bytes(command, code=0x0200)

@@ -147,3 +147,20 @@ def test_no_nodes(tmp_path: pathlib.Path):
     filename = write(tmp_path / "config.ini", BASE_CONFIG + "\n[MOSP]\nplatform_id = mosp01\n[NODES]\nrun =\n")
 
     assert Configuration(filename).nodes == []
+
+
+def test_max_pwm_default(tmp_path: pathlib.Path):
+    filename = write(tmp_path / "config.ini", "[MQTT]\nhost = localhost\n[MOSP]\nplatform_id = mosp01\n")
+
+    assert Configuration(filename).max_pwm == 127
+
+
+@pytest.mark.parametrize("max_pwm", [0, -5, 128, 255])
+def test_max_pwm_out_of_range(tmp_path: pathlib.Path, max_pwm: int):
+    filename = write(
+        tmp_path / "config.ini",
+        f"[MQTT]\nhost = localhost\n[MOSP]\nplatform_id = mosp01\n[PLATFORM]\nmax_pwm = {max_pwm}\n",
+    )
+
+    with pytest.raises(ConfigurationError, match="max_pwm"):
+        Configuration(filename)

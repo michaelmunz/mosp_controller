@@ -70,7 +70,10 @@ class Configuration:
         self.mqtt_port = config.getint("MQTT", "port", fallback=None)
         # time of flight of the ultrasonic signal per cm distance (there and back) in us
         self.tof_to_cm_scaling = config.getint("SENSORS", "tof_to_cm_scaling", fallback=58)
-        self.max_pwm = config.getint("PLATFORM", "max_pwm", fallback=0)
+        self.max_pwm = config.getint("PLATFORM", "max_pwm", fallback=127)
+        if not 1 <= self.max_pwm <= 127:
+            # 127 is the largest PWM of the serial protocol, see MotorCommand.MAX_PWM
+            raise ConfigurationError(f"[PLATFORM] max_pwm must be 1 .. 127, is {self.max_pwm} (in {filename})")
         self.wheel_base_mm = config.getint("PLATFORM", "wheel_base_mm", fallback=0)
         self.wheel_diameter_mm = config.getint("PLATFORM", "wheel_diameter_mm", fallback=0)
         # nodes started by the controller, comma separated

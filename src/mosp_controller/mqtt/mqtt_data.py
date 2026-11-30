@@ -1,7 +1,7 @@
 import json
 from typing import Any, ClassVar, Dict, Type, TypeVar, Union
 
-from pydantic import BaseModel, ConfigDict, SerializerFunctionWrapHandler, ValidationError, model_serializer
+from pydantic import BaseModel, ConfigDict, Field, SerializerFunctionWrapHandler, ValidationError, model_serializer
 from .. import config as config
 
 
@@ -212,15 +212,23 @@ class MotorCommand(ControlCommand):
     """Sets the PWM of one motor (cmd/motor/left or cmd/motor/right).
 
     Attributes:
-        pwm: -max_pwm .. max_pwm; the sign is the direction of rotation, 0 stops the motor
+        pwm: -MAX_PWM .. MAX_PWM; the sign is the direction of rotation, 0 stops the motor.
+            Values outside this range are rejected: a MotorCommand with pwm=200 cannot be created.
     """
 
-    pwm: int  # PWM value
+    # The serial protocol sends the PWM in one byte: 7 bits for the magnitude, the highest bit for
+    # the direction. A larger magnitude would flip the direction bit - the motor would turn backwards.
+    MAX_PWM: ClassVar[int] = 127
+
+    pwm: int = Field(ge=-MAX_PWM, le=MAX_PWM)
 
     @staticmethod
     def to_bytes(command: "MotorCommand", code: int) -> bytes:
         code_bytes = code.to_bytes(2, "little", signed=False)
         pwm = command.pwm
+        # checked again here: an out of range value must never turn into a wrong direction
+        if not -MotorCommand.MAX_PWM <= pwm <= MotorCommand.MAX_PWM:
+            raise ValueError(f"PWM {pwm} out of range -{MotorCommand.MAX_PWM} .. {MotorCommand.MAX_PWM}")
 
         if pwm < 0:
             pwm = -pwm  # Take absolute value for PWM magnitude

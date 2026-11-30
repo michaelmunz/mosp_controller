@@ -133,14 +133,16 @@ def main(loglevel, config_filename: str = config.REMOTE_CONFIG_FILE, platform_id
         elif cmds[0] == "x":
             logger.info("Exit command received. Stopping remote controller...")
             do_loop = False
-        elif cmds[0] == "l":
-            pwm = int(cmds[1])
-            logger.info(f"Publishing command left motor {pwm}")
-            bus.publish(topics.MOTOR_LEFT, mqqtd.MotorCommand(timestamp=utils.get_current_timestamp(), pwm=pwm))
-        elif cmds[0] == "r":
-            pwm = int(cmds[1])
-            logger.info(f"Publishing command right motor {pwm}")
-            bus.publish(topics.MOTOR_RIGHT, mqqtd.MotorCommand(timestamp=utils.get_current_timestamp(), pwm=pwm))
+        elif cmds[0] in ("l", "r"):
+            topic = topics.MOTOR_LEFT if cmds[0] == "l" else topics.MOTOR_RIGHT
+            try:
+                command = mqqtd.MotorCommand(timestamp=utils.get_current_timestamp(), pwm=int(cmds[1]))
+            except (IndexError, ValueError):  # missing or invalid number, or out of range
+                limit = mqqtd.MotorCommand.MAX_PWM
+                print(f"Usage: {cmds[0]} <pwm>, pwm is a whole number from -{limit} to {limit}")
+                continue
+            logger.info(f"Publishing command {'left' if cmds[0] == 'l' else 'right'} motor {command.pwm}")
+            bus.publish(topic, command)
         elif cmds[0] in ("s", "f"):
             active = cmds[0] == "s"
             request = mqqtd.EmergencyStopCommand(

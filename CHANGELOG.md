@@ -36,6 +36,8 @@ and the GUI must be updated together, on the Raspberry Pi run `./setup_local.sh`
 
 ### Fixed
 
+- A motor PWM outside -127 .. 127 flipped the direction bit of the serial frame (the motor turned
+  backwards); such commands are rejected now, also `max_pwm` in the configuration is checked
 - An invalid MQTT message no longer stops the receiving client
 - The last message before disconnecting (e.g. the motor stop when closing the GUI) is no longer lost
 - Retained states published before the connection exists are sent after connecting
