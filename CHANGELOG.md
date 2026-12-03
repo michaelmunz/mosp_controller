@@ -9,7 +9,9 @@ Raspberry Pi and GUI must always run the same version.
 
 ## [Unreleased]
 
-Planned as version 0.1.0, the first version with the node architecture. Not compatible with earlier versions: the Raspberry Pi
+## [0.1.0] - 2026-12-03
+
+The first version with the node architecture. Not compatible with earlier versions: the Raspberry Pi
 and the GUI must be updated together, on the Raspberry Pi run `./setup_local.sh` again.
 
 ### Added
@@ -59,7 +61,7 @@ and the GUI must be updated together, on the Raspberry Pi run `./setup_local.sh`
 
 ### Known issues
 
-- The kinematics of the drive node (`cmd/platform/drive`) is not correct yet
 - The microcontroller does not stop the motors by itself if commands stop arriving
 
-[Unreleased]: https://github.com/michaelmunz/mosp_controller/commits/main
+[Unreleased]: https://github.com/michaelmunz/mosp_controller/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/michaelmunz/mosp_controller/releases/tag/v0.1.0

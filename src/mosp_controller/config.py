@@ -75,7 +75,7 @@ class Configuration:
         self.wheel_base_mm = config.getint("PLATFORM", "wheel_base_mm", fallback=0)
         self.wheel_diameter_mm = config.getint("PLATFORM", "wheel_diameter_mm", fallback=0)
         # revolutions per minute of a wheel at max_pwm (measured), see DriveNode
-        self.max_wheel_rpm = config.getint("PLATFORM", "max_wheel_rpm", fallback=200)
+        self.max_wheel_rpm = config.getint("PLATFORM", "max_wheel_rpm", fallback=168)
         if self.max_wheel_rpm <= 0:
             raise ConfigurationError(f"[PLATFORM] max_wheel_rpm must be > 0, is {self.max_wheel_rpm} (in {filename})")
         # nodes started by the controller, comma separated
