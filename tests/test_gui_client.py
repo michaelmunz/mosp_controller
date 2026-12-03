@@ -67,6 +67,17 @@ def test_finds_platforms_and_online_states(client: GuiControllerClient, bus: InM
     assert (topics.ONLINE, OnlineState(timestamp=1, online=False)) in items
 
 
+def test_heartbeat_sign_off_uses_qos_1(client: GuiControllerClient, bus: InMemoryBus):
+    """The sign-off must not get lost, otherwise the platform stops 1 s after closing the GUI."""
+    topics = Topics("mosp01")
+    client.select_platform(topics)
+
+    client.send_heartbeat()
+    assert bus.qos[topics.HEARTBEAT] == 0  # regular heartbeat: a lost one is replaced 200 ms later
+    client.send_heartbeat(active=False)
+    assert bus.qos[topics.HEARTBEAT] == 1
+
+
 def test_sends_nothing_without_selected_platform(client: GuiControllerClient, bus: InMemoryBus):
     client.send_motor(50, 50)
     client.send_platform_mode(0)

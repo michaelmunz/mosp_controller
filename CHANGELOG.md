@@ -16,6 +16,12 @@ Raspberry Pi and GUI must always run the same version.
   (`mix_drive`, tightest curve set by `MAX_STEERING`)
 - `mosp-remote-cli` logs with level INFO by default (was DEBUG: the heartbeat flooded the console)
 
+### Fixed
+
+- The heartbeat sign-off of the GUI and CLI could get lost when closing them, and the platform
+  stopped 1 s later: the sign-off and the final motor stop are sent with QoS 1, and
+  `MqttBus.disconnect()` waits until the broker has acknowledged all QoS 1 messages
+
 ## [0.1.0] - 2026-12-03
 
 The first version with the node architecture. Not compatible with earlier versions: the Raspberry Pi

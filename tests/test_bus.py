@@ -116,6 +116,16 @@ def test_handler_error_does_not_stop_other_handlers():
 # --- MqttBus without broker ----------------------------------------------------------------------
 
 
+class FakeMessageInfo:
+    """Like paho's MQTTMessageInfo: wait_for_publish() waits until the broker acknowledges the message."""
+
+    def __init__(self, events: typing.List[str], qos: int):
+        self.events = events
+
+    def wait_for_publish(self, timeout: typing.Optional[float] = None) -> None:
+        self.events.append("wait_for_publish")
+
+
 class FakePaho:
     def __init__(self):
         self.subscribed: typing.List[str] = []
@@ -135,9 +145,10 @@ class FakePaho:
     def unsubscribe(self, topic: str) -> None:
         self.unsubscribed.append(topic)
 
-    def publish(self, topic: str, payload: str, retain: bool = False, qos: int = 0) -> None:
+    def publish(self, topic: str, payload: str, retain: bool = False, qos: int = 0) -> FakeMessageInfo:
         self.published.append((topic, payload, retain))
         self.publish_qos.append(qos)
+        return FakeMessageInfo(self.events, qos)
 
     def will_set(self, topic: str, payload: str, qos: int = 0, retain: bool = False) -> None:
         self.will = (topic, payload, retain)
@@ -152,6 +163,7 @@ class FakePaho:
         self.events.append("loop_stop")
 
     def disconnect(self) -> None:
+        self.events.append("disconnect")
         self.disconnected = True
         # like paho: report the closed connection via the on_disconnect callback
         if self.on_disconnect is not None:
@@ -360,3 +372,16 @@ def test_mqtt_bus_disconnect_waits_until_queued_messages_are_sent():
     bus.disconnect()
 
     assert fake.events == ["on_disconnect", "loop_stop"]
+
+
+def test_mqtt_bus_disconnect_waits_for_acknowledged_qos1_messages():
+    """A QoS 1 message (e.g. the heartbeat sign-off) reaches the broker before the connection is closed."""
+    bus, fake = make_mqtt_bus()
+    fake.on_disconnect = bus._on_disconnect
+    bus._on_connect(None, None, None, ReasonCode(), None)
+
+    bus.publish("sensor", MotorCommand(timestamp=1, pwm=1))  # QoS 0: nothing to wait for
+    bus.publish("cmd/platform/heartbeat", MotorCommand(timestamp=2, pwm=0), qos=1)
+    bus.disconnect()
+
+    assert fake.events == ["wait_for_publish", "disconnect", "loop_stop"]

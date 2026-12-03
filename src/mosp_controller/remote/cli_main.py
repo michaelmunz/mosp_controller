@@ -106,7 +106,8 @@ def main(loglevel, config_filename: str = config.REMOTE_CONFIG_FILE, platform_id
 
     def send_heartbeat(active: bool) -> None:
         heartbeat = mqqtd.Heartbeat(timestamp=utils.get_current_timestamp(), client_id=operator_id, active=active)
-        bus.publish(topics.HEARTBEAT, heartbeat)
+        # the sign-off (active=False) with QoS 1: if it got lost, the platform would stop 1 s later
+        bus.publish(topics.HEARTBEAT, heartbeat, qos=0 if active else 1)
 
     def heartbeat_loop() -> None:
         while not stop_heartbeat.wait(HEARTBEAT_INTERVAL_S):

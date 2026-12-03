@@ -170,12 +170,12 @@ class GuiControllerClient:
     def publish(self, topic: str, message: MQTTData, qos: int = 0) -> None:
         self.bus.publish(topic, message, qos=qos)
 
-    def send_motor(self, pwm_left: int, pwm_right: int) -> None:
+    def send_motor(self, pwm_left: int, pwm_right: int, qos: int = 0) -> None:
         if self.topics is None:
             return
         timestamp = utils.get_current_timestamp()
-        self.publish(self.topics.MOTOR_LEFT, MotorCommand(timestamp=timestamp, pwm=pwm_left))
-        self.publish(self.topics.MOTOR_RIGHT, MotorCommand(timestamp=timestamp, pwm=pwm_right))
+        self.publish(self.topics.MOTOR_LEFT, MotorCommand(timestamp=timestamp, pwm=pwm_left), qos=qos)
+        self.publish(self.topics.MOTOR_RIGHT, MotorCommand(timestamp=timestamp, pwm=pwm_right), qos=qos)
 
     def send_platform_mode(self, mode: int) -> None:
         if self.topics is None:
@@ -188,7 +188,8 @@ class GuiControllerClient:
         if self.topics is None:
             return
         heartbeat = Heartbeat(timestamp=utils.get_current_timestamp(), client_id=self.operator_id, active=active)
-        self.publish(self.topics.HEARTBEAT, heartbeat)
+        # the sign-off (active=False) with QoS 1: if it got lost, the platform would stop 1 s later
+        self.publish(self.topics.HEARTBEAT, heartbeat, qos=0 if active else 1)
 
     def send_emergency_stop(self, reason: str, active: bool) -> None:
         if self.topics is None:
@@ -441,7 +442,7 @@ class GuiApp(tk.Tk):
         self.after_cancel(self._motor_job)
         self.after_cancel(self._heartbeat_job)
         try:
-            self._platform_client.send_motor(0, 0)
+            self._platform_client.send_motor(0, 0, qos=1)  # last messages with QoS 1: must not get lost
             self._platform_client.send_heartbeat(active=False)  # sign off: no emergency stop
             self._platform_client.disconnect()
         except Exception:

@@ -59,6 +59,8 @@ class MqttBus:
         self._disconnected = threading.Event()
         # retained messages published before the connection was established: topic -> payload
         self._pending_retained: typing.Dict[str, typing.Tuple[str, int]] = {}  # topic -> (payload, qos)
+        # the last message sent with QoS 1, see disconnect()
+        self._last_qos1: typing.Optional[mqtt.MQTTMessageInfo] = None
         self._lock = threading.Lock()
 
         self.client = mqtt.Client(client_id=client_id, callback_api_version=mqtt.CallbackAPIVersion.VERSION2)  # type: ignore
@@ -88,17 +90,28 @@ class MqttBus:
     def disconnect(self, timeout: float = 2.0) -> None:
         """Disconnect from the broker.
 
-        Messages published before (e.g. a final motor stop or heartbeat sign-off) are still sent.
+        Messages published before with QoS 1 (e.g. a final motor stop or heartbeat sign-off) are
+        guaranteed to reach the broker: disconnect() first waits until the broker has acknowledged them.
+        Messages with QoS 0 may be lost when disconnecting right after publishing them - send last
+        messages that matter with QoS 1.
 
-        paho does not always write a message immediately - if its network thread is busy, the message
-        is only queued. Stopping the network thread (loop_stop) right after disconnect() could therefore
-        drop queued messages. So we wait until paho reports the closed connection (on_disconnect),
-        which happens after everything queued before was sent.
+        Why waiting is needed: paho writes the messages and closes the connection right after. If
+        messages from the broker are still unread at that moment, the operating system may reset the
+        connection, and the broker loses what it has not read yet. In addition, we wait until paho
+        reports the closed connection (on_disconnect) before stopping its network thread.
+
+        Waiting for the last QoS 1 message is enough: the broker acknowledges QoS 1 messages in the
+        order it received them (MQTT standard), so all earlier ones are acknowledged as well.
         """
         was_connected = self.is_connected()
         if self.online_topic is not None and was_connected:
             # a clean disconnect does not trigger the last will: report offline ourselves
-            self.client.publish(self.online_topic, self._online_payload(False), qos=1, retain=True)
+            self._last_qos1 = self.client.publish(self.online_topic, self._online_payload(False), qos=1, retain=True)
+        if was_connected and self._last_qos1 is not None:
+            try:
+                self._last_qos1.wait_for_publish(timeout)
+            except (RuntimeError, ValueError):  # paho could not send it, e.g. the connection was lost before
+                pass
         self._disconnected.clear()
         self.client.disconnect()
         if was_connected and not self._disconnected.wait(timeout):
@@ -125,7 +138,9 @@ class MqttBus:
                     self.logger.debug(f"Not connected, dropping message on {topic}")
                 return
         self.logger.debug(f"Publishing to {topic}: {payload}")
-        self.client.publish(topic, payload, qos=qos, retain=retain)
+        info = self.client.publish(topic, payload, qos=qos, retain=retain)
+        if qos > 0:
+            self._last_qos1 = info  # see disconnect()
 
     def subscribe(self, topic_filter: str, handler: MessageHandler) -> None:
         if self._subscriptions.add(topic_filter, handler) and self.is_connected():
