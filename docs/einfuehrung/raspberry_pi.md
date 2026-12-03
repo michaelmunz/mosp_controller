@@ -9,6 +9,9 @@ Prozessor (armv6), für den einige Pakete nur auf [piwheels.org](https://www.piw
 
 ## Neu einrichten
 
+Voraussetzung ist **Python 3.11 oder neuer** (Raspberry Pi OS ab Bookworm). Prüfen mit
+`python3 --version`.
+
 ```bash
 sudo apt install git python3-venv mosquitto
 mkdir -p ~/mosp && cd ~/mosp
@@ -26,6 +29,10 @@ Ohne Nachfrage, z. B. in einem Skript:
 ```bash
 ./setup_local.sh --id mosp01
 ```
+
+Das Skript kann jederzeit erneut aufgerufen werden. Eine vorhandene Python-Umgebung `.venv`, die
+unvollständig ist (z. B. weil ein früherer Aufruf abgebrochen wurde) oder zu einer anderen
+Python-Version gehört, wird automatisch gelöscht und neu angelegt.
 
 ## MQTT-Broker
 
@@ -45,18 +52,53 @@ und Mosquitto neu starten: `sudo systemctl restart mosquitto`.
 gedacht, nicht für offene Netze.
 ```
 
+## Von Hand starten
+
+Zum Testen und Fehlersuchen den Controller direkt im Terminal starten:
+
+```bash
+./run.sh --loglevel DEBUG
+```
+
+Beenden mit `Strg+C`.
+
 ## Automatisch beim Booten starten
+
+Der Controller kann als **Service** laufen: Er startet dann beim Booten von selbst und nach einem
+Absturz neu. Die Datei `mosp.service` erwartet den Code unter `/home/pi/mosp/mosp_controller` und
+den Benutzer `pi` - bei einem anderen Ordner oder Benutzer vorher `WorkingDirectory`, `ExecStart`
+und `User` in der Datei anpassen.
 
 ```bash
 sudo cp mosp.service /etc/systemd/system/
-sudo systemctl enable --now mosp
+sudo systemctl daemon-reload          # systemd liest die geänderte Datei neu ein
+sudo systemctl enable --now mosp      # beim Booten starten und jetzt sofort starten
 ```
 
 Status und Ausgaben des Controllers ansehen:
 
 ```bash
 systemctl status mosp
-journalctl -u mosp -f
+journalctl -u mosp -f                 # Ausgaben live verfolgen, beenden mit Strg+C
+```
+
+Weitere Befehle:
+
+```bash
+sudo systemctl stop mosp              # anhalten (bis zum nächsten Booten)
+sudo systemctl start mosp             # wieder starten
+sudo systemctl restart mosp           # neu starten, z. B. nach einem Update
+sudo systemctl disable mosp           # beim Booten nicht mehr starten
+```
+
+```{warning}
+Die serielle Schnittstelle kann immer nur von **einem** Programm benutzt werden. Läuft der Service,
+bricht `./run.sh` mit einem Fehler ab, weil der serielle Port schon belegt ist. Vor dem Start von
+Hand also den Service anhalten: `sudo systemctl stop mosp`.
+
+Welches Programm den Port belegt, zeigt `sudo lsof /dev/serial0`. Ist dort ein anderer Service
+zu sehen (z. B. von einer älteren Installation), zeigt `systemctl list-units --type=service`
+alle laufenden Services.
 ```
 
 ## Aktualisieren
@@ -67,6 +109,9 @@ git pull
 ./setup_local.sh          # die gespeicherte ID wird als Vorgabe angeboten
 sudo systemctl restart mosp
 ```
+
+Hat sich `mosp.service` geändert, die Datei wie oben erneut kopieren und
+`sudo systemctl daemon-reload` ausführen.
 
 ```{note}
 GUI und Raspberry Pi sollten immer auf demselben Stand sein - nach einem Update also auch auf dem
