@@ -1,6 +1,6 @@
 [project]
 name = "mosp-controller"
-version = "0.1.0"
+version = "0.1.1"
 description = "Software for the Mobile Sensor Platform (MOSP): serial <-> MQTT gateway on the Raspberry Pi and a remote GUI"
 readme = "README.md"
 license = "MIT"

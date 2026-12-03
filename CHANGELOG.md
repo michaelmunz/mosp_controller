@@ -9,6 +9,10 @@ Raspberry Pi and GUI must always run the same version.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-03
+
+GUI and Raspberry Pi should be updated together.
+
 ### Added
 
 - Stall check in the drive node: a warning is logged if a motor gets a PWM of at least 50 but its
@@ -82,5 +86,6 @@ and the GUI must be updated together, on the Raspberry Pi run `./setup_local.sh`
 
 - The microcontroller does not stop the motors by itself if commands stop arriving
 
-[Unreleased]: https://github.com/michaelmunz/mosp_controller/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/michaelmunz/mosp_controller/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/michaelmunz/mosp_controller/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/michaelmunz/mosp_controller/releases/tag/v0.1.0
