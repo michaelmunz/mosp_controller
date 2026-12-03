@@ -63,6 +63,9 @@ The guard is added where the bridge is created, in `main.py`:
 SerialBridge(bus, topics, serial, guards=[MotorGuard(), SpeedLimitGuard()])
 ```
 
+A guard is not bound to the bridge: `start(node)` accepts any node. The drive node, for example,
+uses its own `MotorGuard` to know which motor commands really reach the motors (for its stall check).
+
 ## Testing a guard
 
 Test it with the `InMemoryBus` and the `FakeSerial` of `tests/test_serial_bridge.py`: publish the

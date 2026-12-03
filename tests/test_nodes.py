@@ -7,9 +7,13 @@ import pytest
 from mosp_controller.core import InMemoryBus
 from mosp_controller.mqtt.mqtt_data import (
     AutonomousModeCommand,
+    EmergencyStopState,
+    ForwardBlockedState,
+    MotorCommand,
     ObstacleData,
     PlatformKinematicCommand,
     PlatformModeState,
+    RotationData,
     UltrasonicData,
 )
 from mosp_controller.nodes import NODES, ObstacleAvoidance, ObstacleDetector
@@ -18,6 +22,7 @@ from mosp_controller.nodes.platform_node import PlatformNode
 from mosp_controller.nodes import runner
 from mosp_controller.nodes.runner import broker_address, create_nodes
 from mosp_controller.topics import Topics
+from tests.test_safety import FakeClock
 
 MANUAL = AutonomousModeCommand.MANUAL_MODE
 AVOID = AutonomousModeCommand.AVOID_OBSTACLES_MODE
@@ -270,8 +275,17 @@ def test_platform_mode_enables_obstacle_avoidance(bus: InMemoryBus, topics: Topi
 MAX_SPEED = math.pi * 0.1
 
 
-def drive_node(bus: InMemoryBus, topics: Topics) -> DriveNode:
-    return DriveNode(bus, topics, wheel_diameter_mm=100, wheel_base_mm=200, max_pwm=100, max_wheel_rpm=60)
+def drive_node(bus: InMemoryBus, topics: Topics, clock: FakeClock | None = None) -> DriveNode:
+    return DriveNode(
+        bus,
+        topics,
+        wheel_diameter_mm=100,
+        wheel_base_mm=200,
+        max_pwm=100,
+        max_wheel_rpm=60,
+        check_interval_s=0,  # the tests call check_wheels() themselves
+        clock=clock or FakeClock(),
+    )
 
 
 def test_wheel_speeds():
@@ -318,6 +332,111 @@ def test_drive_publishes_motor_commands(bus: InMemoryBus, topics: Topics):
 def test_drive_rejects_invalid_parameters(bus: InMemoryBus, topics: Topics):
     with pytest.raises(ValueError):
         DriveNode(bus, topics, wheel_diameter_mm=0, wheel_base_mm=200, max_pwm=100, max_wheel_rpm=60)
+
+
+# --- DriveNode: stall check ---------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def clock() -> FakeClock:
+    return FakeClock()
+
+
+@pytest.fixture
+def drive(bus: InMemoryBus, topics: Topics, clock: FakeClock) -> DriveNode:
+    node = drive_node(bus, topics, clock)
+    node.start()
+    return node
+
+
+def motor(bus: InMemoryBus, topics: Topics, pwm_left: int, pwm_right: int = 0) -> None:
+    bus.publish(topics.MOTOR_LEFT, MotorCommand(timestamp=1, pwm=pwm_left))
+    bus.publish(topics.MOTOR_RIGHT, MotorCommand(timestamp=1, pwm=pwm_right))
+
+
+def rpm_left(bus: InMemoryBus, topics: Topics, rpm: int) -> None:
+    bus.publish(topics.WHEEL_RPM_LEFT, RotationData(timestamp=1, code=0x635, rpm=rpm))
+
+
+def stall_warnings(caplog: pytest.LogCaptureFixture) -> list[str]:
+    return [r.getMessage() for r in caplog.records if "does not turn" in r.getMessage()]
+
+
+def test_stall_warning_if_wheel_does_not_turn(drive, bus, topics, clock, caplog):
+    motor(bus, topics, 80)
+    clock.advance(0.9)
+    drive.check_wheels()
+    assert stall_warnings(caplog) == []  # not yet: the motor needs a moment to start
+
+    clock.advance(0.2)
+    drive.check_wheels()
+    assert len(stall_warnings(caplog)) == 1
+    assert "motor_left" in stall_warnings(caplog)[0] and "PWM 80" in stall_warnings(caplog)[0]
+
+
+def test_stall_warning_only_once(drive, bus, topics, clock, caplog):
+    motor(bus, topics, 80)
+    for _ in range(5):
+        clock.advance(1.1)
+        drive.check_wheels()
+
+    assert len(stall_warnings(caplog)) == 1
+
+
+def test_no_stall_warning_if_wheel_turns(drive, bus, topics, clock, caplog):
+    motor(bus, topics, 80)
+    for _ in range(5):
+        clock.advance(0.5)
+        rpm_left(bus, topics, 40)
+        drive.check_wheels()
+
+    assert stall_warnings(caplog) == []
+
+
+def test_no_stall_warning_below_min_pwm(drive, bus, topics, clock, caplog):
+    """Below stall_min_pwm (50) the motors may not turn at all - that is no fault."""
+    motor(bus, topics, 49)
+    clock.advance(5)
+    drive.check_wheels()
+
+    assert stall_warnings(caplog) == []
+
+
+def test_stall_warning_again_after_the_wheel_turned(drive, bus, topics, clock, caplog):
+    motor(bus, topics, 80)
+    clock.advance(1.1)
+    drive.check_wheels()
+    rpm_left(bus, topics, 40)  # turns again
+    clock.advance(1.1)  # and stops again
+    drive.check_wheels()
+
+    assert len(stall_warnings(caplog)) == 2
+
+
+@pytest.mark.parametrize(
+    "state_topic, state, pwm",
+    [
+        ("EMERGENCY_STOP_STATE", EmergencyStopState(timestamp=1, active=True, reason="manual"), 80),
+        ("FORWARD_BLOCKED", ForwardBlockedState(timestamp=1, blocked=True), 80),
+    ],
+)
+def test_no_stall_warning_for_dropped_commands(drive, bus, topics, clock, caplog, state_topic, state, pwm):
+    """The serial bridge drops these commands: the wheel stands still on purpose."""
+    bus.publish(getattr(topics, state_topic), state, retain=True)
+    motor(bus, topics, pwm)
+    clock.advance(5)
+    drive.check_wheels()
+
+    assert stall_warnings(caplog) == []
+
+
+def test_stall_check_driving_backwards_while_forward_blocked(drive, bus, topics, clock, caplog):
+    bus.publish(topics.FORWARD_BLOCKED, ForwardBlockedState(timestamp=1, blocked=True), retain=True)
+    motor(bus, topics, -80)  # backwards is allowed: the wheel must turn
+    clock.advance(1.1)
+    drive.check_wheels()
+
+    assert len(stall_warnings(caplog)) == 1
 
 
 # --- mosp-node: broker address -------------------------------------------------------------------------------

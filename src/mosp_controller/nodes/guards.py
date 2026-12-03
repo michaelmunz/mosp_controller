@@ -16,16 +16,16 @@ from ..mqtt.mqtt_data import ControlCommand, EmergencyStopState, ForwardBlockedS
 from ..protocol import Actuator
 
 if typing.TYPE_CHECKING:
-    from .serial_bridge import SerialBridge
+    from ..core.node import Node
 
 
 class CommandGuard:
     """Base class of all guards, see module documentation."""
 
-    def start(self, bridge: "SerialBridge") -> None:
-        """Subscribe to the states that configure the guard. Does nothing by default.
+    def start(self, node: "Node") -> None:
+        """Subscribe to the states that configure the guard, via the node using it. Does nothing by default.
 
-        Example: ``bridge.subscribe(bridge.topics.EMERGENCY_STOP_STATE, self.on_state, EmergencyStopState)``
+        Example: ``node.subscribe(node.topics.EMERGENCY_STOP_STATE, self.on_state, EmergencyStopState)``
         """
 
     def allows(self, actuator: Actuator, command: ControlCommand) -> bool:
@@ -50,9 +50,9 @@ class MotorGuard(CommandGuard):
         self.emergency_stop_active = False
         self.forward_blocked = False
 
-    def start(self, bridge: "SerialBridge") -> None:
-        bridge.subscribe(bridge.topics.EMERGENCY_STOP_STATE, self.on_emergency_stop, EmergencyStopState)
-        bridge.subscribe(bridge.topics.FORWARD_BLOCKED, self.on_forward_blocked, ForwardBlockedState)
+    def start(self, node: "Node") -> None:
+        node.subscribe(node.topics.EMERGENCY_STOP_STATE, self.on_emergency_stop, EmergencyStopState)
+        node.subscribe(node.topics.FORWARD_BLOCKED, self.on_forward_blocked, ForwardBlockedState)
 
     def on_emergency_stop(self, state: EmergencyStopState) -> None:
         self.emergency_stop_active = state.active

@@ -9,6 +9,12 @@ Raspberry Pi and GUI must always run the same version.
 
 ## [Unreleased]
 
+### Added
+
+- Stall check in the drive node: a warning is logged if a motor gets a PWM of at least 50 but its
+  wheel does not turn for 1 s (points to the power of the motors, the motor driver or a cable);
+  commands dropped by the `MotorGuard` are not checked
+
 ### Changed
 
 - GUI joystick and sliders: in curves only the inner wheel slows down, it never turns backwards;
