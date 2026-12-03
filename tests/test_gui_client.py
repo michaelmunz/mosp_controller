@@ -17,7 +17,7 @@ from mosp_controller.mqtt.mqtt_data import (
     PlatformModeState,
     RotationData,
 )
-from mosp_controller.remote.gui.app import GuiControllerClient
+from mosp_controller.remote.gui.app import MAX_STEERING, GuiControllerClient, mix_drive
 from mosp_controller.topics import Topics
 
 
@@ -134,3 +134,52 @@ def test_retained_state_of_selected_platform_is_received(client: GuiControllerCl
     client.select_platform(topics)
 
     assert (topics.MODE, PlatformModeState(timestamp=1, mode=2)) in drain(received)
+
+
+# --- mixing of the joystick position -------------------------------------------------------------
+
+
+@pytest.mark.parametrize("y", [1.0, 0.5, -0.7])
+def test_mix_drive_straight(y: float):
+    assert mix_drive(0.0, y) == (y, y)
+
+
+def test_mix_drive_right_curve_slows_the_right_wheel():
+    left, right = mix_drive(0.5, 1.0)
+    assert left == 1.0
+    assert right == pytest.approx(1 - MAX_STEERING * 0.25)  # steering squared
+
+
+def test_mix_drive_left_curve_slows_the_left_wheel():
+    left, right = mix_drive(-0.5, 1.0)
+    assert right == 1.0
+    assert left == pytest.approx(1 - MAX_STEERING * 0.25)
+
+
+def test_mix_drive_full_steering_is_the_tightest_curve():
+    assert mix_drive(1.0, 1.0) == pytest.approx((1.0, 1 - MAX_STEERING))
+
+
+@pytest.mark.parametrize("x", [-1.0, -0.7, -0.2, 0.2, 0.7, 1.0])
+@pytest.mark.parametrize("y", [1.0, 0.3, -0.3, -1.0])
+def test_mix_drive_inner_wheel_never_turns_backwards(x: float, y: float):
+    left, right = mix_drive(x, y)
+    # both wheels turn in the direction of the throttle
+    assert left * y > 0 and right * y > 0
+    assert abs(left) <= 1 and abs(right) <= 1
+
+
+def test_mix_drive_no_turning_on_the_spot():
+    assert mix_drive(1.0, 0.0) == (0.0, 0.0)
+    assert mix_drive(-1.0, 0.0) == (0.0, 0.0)
+
+
+def test_mix_drive_backwards_curve():
+    """Backwards with steering right: the right wheel is the inner one, like reversing a car."""
+    left, right = mix_drive(1.0, -1.0)
+    assert left == -1.0
+    assert right == pytest.approx(-(1 - MAX_STEERING))
+
+
+def test_mix_drive_clamps_values_outside_the_joystick():
+    assert mix_drive(2.0, 3.0) == mix_drive(1.0, 1.0)

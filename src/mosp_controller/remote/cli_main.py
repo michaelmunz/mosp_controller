@@ -165,7 +165,11 @@ def cli():
     """Entry point of the command `mosp-remote-cli` (see [project.scripts] in pyproject.toml)."""
     parser = argparse.ArgumentParser(description="MOSP remote command line (send motor commands, show sensor data)")
     parser.add_argument(
-        "--loglevel", type=str, default="DEBUG", help="Logging level (e.g., DEBUG, INFO, WARNING, ERROR)"
+        # INFO: with DEBUG every sent message is logged, e.g. the heartbeat every 200 ms
+        "--loglevel",
+        type=str,
+        default="INFO",
+        help="Logging level (e.g., DEBUG, INFO, WARNING, ERROR)",
     )
     parser.add_argument(
         "--config", type=str, default=config.REMOTE_CONFIG_FILE, help="Path to the MQTT config INI file"

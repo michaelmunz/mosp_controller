@@ -9,6 +9,13 @@ Raspberry Pi and GUI must always run the same version.
 
 ## [Unreleased]
 
+### Changed
+
+- GUI joystick and sliders: in curves only the inner wheel slows down, it never turns backwards;
+  the steering is squared for fine control around the middle; no turning on the spot anymore
+  (`mix_drive`, tightest curve set by `MAX_STEERING`)
+- `mosp-remote-cli` logs with level INFO by default (was DEBUG: the heartbeat flooded the console)
+
 ## [0.1.0] - 2026-12-03
 
 The first version with the node architecture. Not compatible with earlier versions: the Raspberry Pi

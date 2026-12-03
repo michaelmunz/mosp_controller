@@ -25,6 +25,11 @@ vorherige zuerst angehalten.
 Die GUI rechnet die Joystick-Position in PWM-Werte für den linken und rechten Motor um. Den größten
 erlaubten Wert meldet die Plattform selbst (rechts neben der Auswahlliste angezeigt).
 
+Beim Lenken fährt das äußere Rad mit der eingestellten Geschwindigkeit, das innere wird langsamer -
+es dreht aber nie rückwärts. Kleine Ausschläge lenken nur leicht, enge Kurven gibt es erst am Rand
+des Joysticks. Ohne Geschwindigkeit bewegt sich die MOSP nicht: Auf der Stelle drehen ist mit dem
+Joystick nicht möglich.
+
 ## Modus
 
 | Modus | Bedeutung |

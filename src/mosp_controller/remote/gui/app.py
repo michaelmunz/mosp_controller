@@ -58,14 +58,27 @@ def _clamp(value: float, lo: float, hi: float) -> float:
     return max(lo, min(hi, value))
 
 
-def mix_arcade_drive(x: float, y: float) -> typing.Tuple[float, float]:
-    """Arcade-drive mixing: y is throttle, x is turn. Returns (left, right) in [-1, 1]."""
-    throttle = y
-    turn = x
-    left = throttle + turn
-    right = throttle - turn
-    largest = max(abs(left), abs(right), 1.0)
-    return left / largest, right / largest
+# share of the speed the inner wheel loses at full steering: 0.8 = inner wheel at 20 % of the
+# outer one (tightest curve). Smaller values give wider curves.
+MAX_STEERING = 0.8
+
+
+def mix_drive(x: float, y: float) -> typing.Tuple[float, float]:
+    """Mix the joystick position into the speeds of the wheels (left, right), each in [-1, 1].
+
+    y is the throttle (positive = forward), x the steering (positive = right). The outer wheel
+    turns with the throttle, the inner wheel only slows down - it never turns backwards, so curves
+    stay easy to control. Without throttle the platform does not move, it cannot turn on the spot.
+
+    The steering is squared (``x * abs(x)``): small movements around the middle steer only a little,
+    strong curves are at the edge of the joystick.
+    """
+    x = _clamp(x, -1.0, 1.0)
+    y = _clamp(y, -1.0, 1.0)
+    steering = MAX_STEERING * x * abs(x)
+    if steering >= 0:  # right curve: the right wheel is the inner one
+        return y, y * (1 - steering)
+    return y * (1 + steering), y  # left curve: the left wheel is the inner one
 
 
 class GuiControllerClient:
@@ -408,7 +421,7 @@ class GuiApp(tk.Tk):
 
     def _motor_send_tick(self) -> None:
         if self._topics is not None:
-            left_norm, right_norm = mix_arcade_drive(self._target_x, self._target_y)
+            left_norm, right_norm = mix_drive(self._target_x, self._target_y)
             pwm_left = int(round(_clamp(left_norm * self._max_pwm, -self._max_pwm, self._max_pwm)))
             pwm_right = int(round(_clamp(right_norm * self._max_pwm, -self._max_pwm, self._max_pwm)))
 
