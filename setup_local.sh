@@ -87,6 +87,20 @@ if ! python3 -c 'import venv, ensurepip' 2>/dev/null; then
     exit 1
 fi
 
+# An existing .venv is only kept if it is up to date: it must use the same Python version as
+# python3 (changes e.g. after an OS upgrade) and contain pip (missing e.g. if an earlier run
+# was aborted). Otherwise it is deleted and created again. The packages are updated below.
+venv_is_up_to_date() {
+    [[ -x .venv/bin/python ]] || return 1
+    [[ "$(.venv/bin/python --version 2>&1)" == "$(python3 --version 2>&1)" ]] || return 1
+    .venv/bin/python -m pip --version >/dev/null 2>&1 || return 1
+}
+
+if [[ -d .venv ]] && ! venv_is_up_to_date; then
+    echo "Existing .venv is outdated or incomplete, creating it again ..."
+    rm -rf .venv
+fi
+
 if [[ ! -d .venv ]]; then
     echo "Creating virtual environment .venv with $(python3 --version) ..."
     python3 -m venv .venv
