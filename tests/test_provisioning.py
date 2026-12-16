@@ -2,6 +2,8 @@
 
 import pathlib
 import re
+import shutil
+import subprocess
 import sys
 
 import pytest
@@ -13,6 +15,7 @@ sys.path.insert(0, str(PROVISIONING_DIR))
 
 import bootstrap  # noqa: E402
 import common  # noqa: E402
+import prepare_sd  # noqa: E402
 import provision  # noqa: E402
 import setup_pi  # noqa: E402
 from steps import s15_serial, s30_config  # noqa: E402
@@ -102,6 +105,9 @@ def test_same_patterns_on_pc_and_pi():
     assert bootstrap.BRANCH_PATTERN.pattern == setup_pi.BRANCH_PATTERN.pattern
     assert bootstrap.REBOOT_FLAG == common.REBOOT_FLAG
     assert bootstrap.TOPIC_FILE == s30_config.TOPIC_FILE
+    assert prepare_sd.TOPIC_PATTERN.pattern == s30_config.TOPIC_PATTERN.pattern
+    assert prepare_sd.DEVICE_ID_PATTERN.pattern == PLATFORM_ID_PATTERN.pattern
+    assert prepare_sd.TOPIC_PREFIX == s30_config.TOPIC_PREFIX
 
 
 # --- provision.py and the steps ----------------------------------------------------------------
@@ -198,10 +204,111 @@ def test_choose_topic():
     assert s30_config.choose_topic("given", "stored", "mosp01") == "given"
     assert s30_config.choose_topic("", "stored", "mosp01") == "stored"
     generated = s30_config.choose_topic("", "", "mosp01")
-    assert re.fullmatch(r"mosp-mosp01-[0-9a-f]{12}", generated)
+    assert re.fullmatch(r"thu-mosp-mosp01-[0-9a-f]{12}", generated)
     assert generated != s30_config.choose_topic("", "", "mosp01")
 
 
 def test_choose_topic_invalid():
     with pytest.raises(common.StepError):
         s30_config.choose_topic("a/b", "", "mosp01")
+
+
+@pytest.mark.parametrize("make_topic", [prepare_sd.new_topic, s30_config.new_topic])
+def test_new_topic(make_topic):
+    assert re.fullmatch(r"thu-mosp-mosp01-[0-9a-f]{12}", make_topic("mosp01"))
+    long_topic = make_topic("a" * 63)
+    assert len(long_topic) <= 64
+    assert s30_config.TOPIC_PATTERN.match(long_topic)
+
+
+# --- prepare_sd.py (PC) ------------------------------------------------------------------------
+
+# user-data as the Raspberry Pi Imager writes it (shortened)
+IMAGER_USER_DATA = """#cloud-config
+hostname: "Mosp01"
+manage_etc_hosts: true
+timezone: "Europe/Berlin"
+user:
+  name: "pi"
+  shell: /bin/bash
+  lock_passwd: false
+  passwd: "$5$secret"
+ssh_pwauth: true
+runcmd:
+  - [ systemctl, enable, --now, ssh ]
+"""
+
+
+def test_read_imager_settings():
+    assert prepare_sd.read_imager_settings(IMAGER_USER_DATA) == ("mosp01", "pi")
+    unquoted = IMAGER_USER_DATA.replace('"Mosp01"', "lab-3").replace('name: "pi"', "name: student")
+    assert prepare_sd.read_imager_settings(unquoted) == ("lab-3", "student")
+
+
+@pytest.mark.parametrize(
+    "user_data", ["#cloud-config\nuser:\n  name: pi\n", IMAGER_USER_DATA.replace("Mosp01", "mosp_01")]
+)
+def test_read_imager_settings_invalid(user_data: str):
+    with pytest.raises(prepare_sd.PrepareError):
+        prepare_sd.read_imager_settings(user_data)
+
+
+def make_vendor_data(topic: str = "thu-mosp-mosp01-0123456789ab") -> str:
+    notify = prepare_sd.NOTIFY_SCRIPT.read_text(encoding="utf-8")
+    cron = prepare_sd.render(prepare_sd.CRON_TEMPLATE.read_text(encoding="utf-8"), {"USER": "pi"})
+    return prepare_sd.vendor_data(topic, "pi", notify, cron)
+
+
+def test_vendor_data_installs_the_files_of_the_setup():
+    script = make_vendor_data()
+    assert script.startswith("#!/bin/bash\n")
+    assert prepare_sd.stored_topic(script) == "thu-mosp-mosp01-0123456789ab"
+    # the same file as steps/s40_services.py installs, so the setup finds it up to date
+    assert prepare_sd.NOTIFY_SCRIPT.read_text(encoding="utf-8").rstrip("\n") in script
+    assert "* * * * *   pi  /usr/local/bin/mosp-notify-ip" in script
+    assert "@" + "USER@" not in script
+
+
+@pytest.mark.skipif(shutil.which("bash") is None or sys.platform == "win32", reason="needs bash")
+def test_vendor_data_is_valid_bash(tmp_path: pathlib.Path):
+    script = tmp_path / "vendor-data"
+    script.write_text(make_vendor_data(), encoding="utf-8")
+    subprocess.run(["bash", "-n", str(script)], check=True)
+
+
+def test_vendor_data_rejects_invalid_topic():
+    with pytest.raises(prepare_sd.PrepareError):
+        make_vendor_data("a'; rm -rf /; '")
+
+
+def make_boot_partition(path: pathlib.Path) -> pathlib.Path:
+    (path / "cmdline.txt").write_text("console=tty1 root=PARTUUID=1234-02 rootwait\n")
+    (path / "config.txt").write_text("[all]\n")
+    (path / "user-data").write_text(IMAGER_USER_DATA)
+    return path
+
+
+def test_prepare_sd_writes_and_keeps_the_topic(tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]):
+    boot = make_boot_partition(tmp_path)
+    assert prepare_sd.main([str(boot)]) == 0
+    first = (boot / "vendor-data").read_bytes()
+    assert b"\r" not in first
+    topic = prepare_sd.stored_topic(first.decode())
+    assert topic.startswith("thu-mosp-mosp01-")
+    assert f"https://ntfy.sh/{topic}" in capsys.readouterr().out
+    assert prepare_sd.main([str(boot)]) == 0
+    assert (boot / "vendor-data").read_bytes() == first
+    assert (boot / "user-data").read_text() == IMAGER_USER_DATA
+
+
+def test_prepare_sd_does_not_overwrite_other_vendor_data(tmp_path: pathlib.Path):
+    boot = make_boot_partition(tmp_path)
+    (boot / "vendor-data").write_text("#cloud-config\n")
+    assert prepare_sd.main([str(boot)]) == 1
+    assert (boot / "vendor-data").read_text() == "#cloud-config\n"
+
+
+def test_prepare_sd_needs_the_boot_partition(tmp_path: pathlib.Path):
+    assert prepare_sd.main([str(tmp_path)]) == 1
+    (tmp_path / "cmdline.txt").write_text("")
+    assert prepare_sd.main([str(tmp_path)]) == 1  # no user-data: Imager settings missing

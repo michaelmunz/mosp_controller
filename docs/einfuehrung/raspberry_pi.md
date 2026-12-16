@@ -1,14 +1,19 @@
 # Raspberry Pi einrichten
 
-Der Raspberry Pi Zero W der MOSP wird in zwei Schritten eingerichtet:
+Der Raspberry Pi Zero W der MOSP wird in drei Schritten eingerichtet:
 
 1. Mit dem **[Raspberry Pi Imager](https://www.raspberrypi.com/software/)** das offizielle Raspberry Pi OS auf die SD-Karte schreiben.
-2. Auf dem eigenen PC das **Setup-Skript** starten. Es verbindet sich per SSH mit dem Raspberry Pi
-   und richtet dort alles ein: Pakete, serielle Schnittstelle, MQTT-Broker, Controller als Service.
+2. Die SD-Karte auf dem PC **vorbereiten**: Danach meldet der Raspberry Pi schon beim ersten Start
+   seine IP-Adresse über [ntfy](https://ntfy.sh).
+3. Auf dem eigenen PC das **Setup-Skript** mit dieser IP-Adresse starten. Es verbindet sich per SSH
+   mit dem Raspberry Pi und richtet dort alles ein: Pakete, serielle Schnittstelle, MQTT-Broker,
+   Controller als Service.
 
 Voraussetzungen:
 
-- Die [Installation auf dem PC](installation.md) ist erledigt (uv und das Projekt sind auf dem PC).
+- Die [Installation auf dem PC](installation.md) ist erledigt: uv ist installiert und das Repository
+  geklont, siehe [uv installieren und Projekt einrichten](installation.md#1-uv-installieren-und-projekt-einrichten).
+  Die Skripte der Schritte 2 und 3 liegen im Repository.
 - Vom Betreuer die **Geräte-ID** der MOSP, z. B. `mosp01`.
 - Ein **WLAN mit 2,4 GHz**, in dem PC und Raspberry Pi sind. Der Raspberry Pi Zero W kann kein
   5 GHz und kein eduroam (WPA2-Enterprise) - z. B. das Labor-WLAN, WLAN zuhause oder ein Hotspot.
@@ -41,25 +46,58 @@ oder Ende), **kein** `_`. Eine falsche ID lässt sich nur durch neues Beschreibe
 `sudo raspi-config` ändern - danach das Setup erneut ausführen.
 ```
 
-Dann die SD-Karte schreiben lassen, in den Raspberry Pi stecken und ihn einschalten. Der **erste
-Start dauert mehrere Minuten**, danach ist der Raspberry Pi im WLAN.
+Dann die SD-Karte schreiben lassen. Der Imager wirft sie danach aus - sie kommt aber noch **nicht**
+in den Raspberry Pi.
 
-## 2. Setup-Skript ausführen
+## 2. SD-Karte vorbereiten
 
-Das Setup-Skript liegt im Repository und wird mit uv gestartet. Beides muss also auf dem PC
-eingerichtet sein, wie unter
-[uv installieren und Projekt einrichten](installation.md#1-uv-installieren-und-projekt-einrichten)
-beschrieben.
+Die SD-Karte wieder in den PC stecken. Sie erscheint als Laufwerk **`bootfs`**.
 
-Das Skript braucht die **IP-Adresse** des Raspberry Pi. Beim ersten Einrichten steht sie in der
-Liste der verbundenen Geräte im **Router oder Hotspot** (der Raspberry Pi erscheint dort mit seiner
-Geräte-ID als Name, z. B. `mosp01`). Weitere Möglichkeiten stehen unter [IP-Adresse finden](#ip-adresse-finden).
+```{warning}
+Windows meldet eventuell, dass ein weiteres Laufwerk formatiert werden muss. Das ist die
+Linux-Partition der SD-Karte, die Windows nicht lesen kann: **Abbrechen**, auf keinen Fall formatieren.
+```
 
-Im Projektordner `mosp_controller` zuerst den aktuellen Stand holen, dann das Skript mit der
-IP-Adresse starten - `<IP-Adresse>` durch die echte Adresse ersetzen, z. B. `192.168.1.23`:
+Im Projektordner `mosp_controller` zuerst den aktuellen Stand holen, dann das Skript starten:
 
 ```bash
 git pull
+uv run provisioning/prepare_sd.py
+```
+
+Das Skript sucht das Laufwerk `bootfs` selbst. Findet es keins oder mehrere, das Laufwerk angeben,
+z. B. `uv run provisioning/prepare_sd.py E:` (Windows), `/Volumes/bootfs` (macOS) oder
+`/media/<benutzer>/bootfs` (Linux). Es liest die Geräte-ID aus den Einstellungen des Imagers und gibt
+den **ntfy-Link** aus:
+
+```text
+======================================================================
+ IP notification:  https://ntfy.sh/thu-mosp-mosp01-3f9a1c7b2e4d
+
+ WRITE DOWN THIS LINK and open it in the browser or subscribe to it in the
+ ntfy app. A few minutes after switching it on, the Pi sends 'Neue IP: ...'.
+ ...
+```
+
+**Den Link abschreiben** und im Browser öffnen oder in der App [ntfy](https://ntfy.sh) abonnieren.
+Der Link ist geheim: Wer ihn kennt, sieht die IP-Adressen - nicht weitergeben.
+
+Dann die SD-Karte **sicher auswerfen**, in den Raspberry Pi stecken und ihn einschalten. Der **erste
+Start dauert mehrere Minuten**. Danach kommt über den ntfy-Link die Nachricht „Neue IP: ...“.
+
+```{note}
+Das Skript verändert das Image nicht. Es legt nur eine zusätzliche Datei `vendor-data` auf die
+SD-Karte, die beim ersten Start die IP-Benachrichtigung einrichtet. Wurde der Schritt vergessen,
+geht es trotzdem weiter: Die IP-Adresse steht dann in der Geräteliste des Routers oder Hotspots
+(siehe [IP-Adresse finden](#ip-adresse-finden)), und das Setup richtet die Benachrichtigung ein.
+```
+
+## 3. Setup-Skript ausführen
+
+Das Setup-Skript braucht die **IP-Adresse** aus der ntfy-Nachricht. Im Projektordner
+`mosp_controller` starten - `<IP-Adresse>` durch die echte Adresse ersetzen, z. B. `192.168.1.23`:
+
+```bash
 uv run provisioning/setup_pi.py <IP-Adresse>
 ```
 
@@ -79,16 +117,17 @@ Das Setup dauert auf dem Raspberry Pi Zero W **15 bis 30 Minuten**. Am Ende steh
 
    IP address:       192.168.1.23
    Hostname:         mosp01.local   (does not work in every network)
-   IP notification:  https://ntfy.sh/mosp-mosp01-3f9a1c7b2e4d
+   IP notification:  https://ntfy.sh/thu-mosp-mosp01-3f9a1c7b2e4d
 
  WRITE DOWN THIS LINK. ...
 ======================================================================
 >>> Press Enter to reboot now (n + Enter: reboot later with 'sudo reboot'):
 ```
 
-**Den ntfy-Link abschreiben** (siehe nächster Abschnitt), dann mit Enter den Neustart bestätigen.
+Der ntfy-Link ist derselbe wie aus Schritt 2 (falls Schritt 2 ausgelassen wurde: **jetzt
+abschreiben**). Dann mit Enter den Neustart bestätigen.
 Nach dem Neustart läuft der Controller automatisch. Weiter geht es mit
-[Verbindung zur MOSP einstellen](installation.md) (Schritt 3) und der
+[Verbindung zur MOSP einstellen](installation.md#2-verbindung-zur-mosp-einstellen) und der
 [ersten Fahrt](erste_fahrt.md).
 
 In Netzen, die mDNS erlauben, geht statt der IP-Adresse auch die Geräte-ID:
@@ -100,16 +139,31 @@ In Netzen, die mDNS erlauben, geht statt der IP-Adresse auch die Geräte-ID:
 Das Setup-Skript und die GUI brauchen die IP-Adresse des Raspberry Pi. Sie kann sich nach jedem
 Neustart oder in einem anderen WLAN ändern. Möglichkeiten, sie herauszufinden:
 
-- **Router oder Hotspot**: Die Liste der verbundenen Geräte zeigt den Raspberry Pi mit seinem
-  Hostnamen (= Geräte-ID). Das ist der Weg beim ersten Einrichten.
-- **ntfy-Link** aus der Zusammenfassung (erst nach dem ersten Setup): im Browser öffnen oder in der App
-  [ntfy](https://ntfy.sh) abonnieren. Der Raspberry Pi schickt etwa 30 Sekunden nach jedem Start und
+- **ntfy-Link** von `prepare_sd.py` (bzw. aus der Zusammenfassung des Setups): im Browser öffnen
+  oder in der App [ntfy](https://ntfy.sh) abonnieren. Der Raspberry Pi schickt nach jedem Start und
   bei jeder Änderung eine Nachricht „Neue IP: ...“. Der Link ist geheim: Wer ihn kennt, sieht die
   IP-Adressen - nicht weitergeben.
+- **Router oder Hotspot**: Die Liste der verbundenen Geräte zeigt den Raspberry Pi mit seinem
+  Hostnamen (= Geräte-ID).
 - **Hostname**: `ping mosp01.local`. Funktioniert nur, wenn das Netz mDNS erlaubt - in Hochschulnetzen
   oft nicht.
 
 ## Typische Probleme
+
+Keine ntfy-Nachricht „Neue IP: ...“
+: Der erste Start dauert mehrere Minuten, bei falscher Uhrzeit des Raspberry Pi (er hat keine
+  eingebaute Uhr) noch etwas länger - bis zu 10 Minuten warten. Kommt nichts: Sind die WLAN-Daten
+  im Imager richtig, und ist es ein 2,4-GHz-WLAN mit Internetzugang? Wurde `prepare_sd.py` vor dem
+  ersten Start ausgeführt (danach wirkt es nicht mehr)? Die IP-Adresse steht auch in der Geräteliste
+  des Routers oder Hotspots.
+
+`no SD card with the partition 'bootfs' found` (`prepare_sd.py`)
+: Die SD-Karte nach dem Schreiben noch einmal einstecken - der Imager wirft sie aus. Hilft das
+  nicht, das Laufwerk angeben, z. B. `uv run provisioning/prepare_sd.py E:`.
+
+`no user-data` / `no hostname in user-data` (`prepare_sd.py`)
+: Im Imager wurden keine Einstellungen eingetragen, oder es wurde nicht Raspberry Pi OS Trixie
+  gewählt. SD-Karte neu beschreiben, siehe [SD-Karte beschreiben](#1-sd-karte-beschreiben).
 
 `The name 'mosp01.local' cannot be resolved`
 : Es wurde die Geräte-ID statt der IP-Adresse angegeben, und das Netz leitet mDNS (`.local`) nicht

@@ -17,6 +17,9 @@ Raspberry Pi and GUI must always run the same version.
   `bootstrap.py` and sets up everything in idempotent steps as systemd unit `mosp-provision`:
   packages, serial interface (PL011, Bluetooth off), `.venv` and platform id, Mosquitto, the `mosp`
   service and an IP notification via ntfy.sh. Running it again updates the Pi.
+- `provisioning/prepare_sd.py`: run on the PC after flashing, writes a cloud-init `vendor-data`
+  to the SD card that installs the IP notification on the first boot, and shows the ntfy link
+  before the Pi starts. The ntfy topic is `thu-mosp-<device id>-<random>`
 - shellcheck in the pre-commit hooks, the CI and `scripts/check.py`; mypy also checks `provisioning/`
 
 ### Changed

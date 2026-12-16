@@ -57,7 +57,7 @@ Node
 ## Wie geht es weiter?
 
 1. [Installation auf dem PC](installation.md)
-2. [Raspberry Pi einrichten](raspberry_pi.md): SD-Karte beschreiben und Setup-Skript ausführen
+2. [Raspberry Pi einrichten](raspberry_pi.md): SD-Karte beschreiben und vorbereiten, Setup-Skript ausführen
 3. [Erste Fahrt](erste_fahrt.md)
 4. [Sicherheit](sicherheit.md) - **bitte vor der ersten Fahrt lesen**
 5. [Nächste Schritte](naechste_schritte.md): eigene Nodes entwickeln

@@ -13,7 +13,7 @@ There is **no own image**. Students flash the official **Raspberry Pi OS Lite (3
 
 Everything else is in this repository, versioned in `provisioning/`. A change of the setup is a
 commit - no new image. No secrets are in the repository (it is public): passwords and WLAN data
-only exist in the Imager, the ntfy topic is generated on the Pi.
+only exist in the Imager, the ntfy topic is generated on the PC (`prepare_sd.py`) or on the Pi.
 
 The **device id is the hostname**: the bootstrap reads it once and passes it to `setup_local.sh`,
 which stores it as `platform_id` in `cfg/config_local.ini`. The controller reads only this file,
@@ -24,9 +24,12 @@ the rules of a hostname: lowercase letters, digits and `-`, not at the start or 
 
 ```mermaid
 sequenceDiagram
+    participant S as PC: prepare_sd.py
     participant L as PC: setup_pi.py
     participant P as Pi: bootstrap.py (sudo)
     participant U as Pi: unit mosp-provision
+    S->>S: vendor-data on the SD card, show ntfy link
+    Note over P: first boot: cloud-init runs vendor-data, the Pi sends its IP via ntfy
     L->>P: wait for SSH (BatchMode probe)
     L->>P: ssh -t: curl bootstrap.py, sudo python3 bootstrap.py
     P->>P: wait for cloud-init, network, clock
@@ -39,6 +42,7 @@ sequenceDiagram
 
 | File | Runs on | Purpose |
 |---|---|---|
+| `provisioning/prepare_sd.py` | PC | before the first boot: writes `vendor-data` (IP notification) to the SD card, shows the ntfy link |
 | `provisioning/setup_pi.py` | PC | waits for SSH, explains typical errors, downloads and starts `bootstrap.py` |
 | `provisioning/bootstrap.py` | Pi, root | waits for the first boot, clones/updates the repository, starts `provision.py`, shows the log, asks to reboot |
 | `provisioning/provision.py` | Pi, root, systemd unit `mosp-provision` | runs the steps, writes the status |
@@ -69,6 +73,30 @@ Some details:
   tracked files stop the update unless `--force` is given. Untracked files (`.venv`,
   `config_local.ini`) are kept.
 
+## First boot: IP notification from the SD card
+
+Without mDNS the student needs the IP address of the Pi before the setup can connect. Therefore
+`prepare_sd.py` prepares the freshly flashed SD card, without changing the image:
+
+- It reads hostname (= device id) and user name from `user-data` on the partition `bootfs`, which
+  the Imager writes for cloud-init. The Imager's files are never changed.
+- It generates the topic `thu-mosp-<device id>-<random>` (same as `new_topic()` in `s30_config`)
+  and shows the link at once, so the student can subscribe before the Pi starts.
+- It writes `vendor-data`, a shell script: Raspberry Pi OS reads its cloud-init seed from
+  `/boot/firmware` (NoCloud, `seedfrom`, package `rpi-cloud-init-mods`) and runs vendor-data scripts
+  once, on the first boot. A script instead of a `#cloud-config` because the user-data of the Imager
+  has its own `runcmd`, which would replace a `runcmd` of vendor-data.
+- The script installs exactly the files of `s30_config` and `s40_services` (`/etc/mosp/ntfy-topic`,
+  `/usr/local/bin/mosp-notify-ip`, `/etc/cron.d/mosp-notify-ip`). The setup later finds them up to
+  date and keeps the topic. Without cron in the image, a transient systemd timer runs the
+  notification until the next reboot.
+- Running `prepare_sd.py` again keeps the topic of its own `vendor-data`; a foreign `vendor-data`
+  is not overwritten.
+
+The first message can take a few minutes: the clock of the Pi is wrong until NTP synchronizes, so
+the HTTPS request of `mosp-notify-ip` fails until then; cron retries every minute. Logs on the Pi:
+`/var/log/cloud-init-output.log`, `sudo cloud-init status --long`.
+
 ## What the steps do
 
 | Step | Does |
@@ -76,7 +104,7 @@ Some details:
 | `s10_system` | time zone `Europe/Berlin`; installs missing packages (`git curl python3-venv mosquitto cron`). **No `apt upgrade`**: the MOSPs keep the packages of the image. |
 | `s15_serial` | `enable_uart=1` and `dtoverlay=disable-bt` in `config.txt` (own marked block), removes the serial console from `cmdline.txt`, disables `hciuart`, user in group `dialout` |
 | `s20_app` | `setup_local.sh --id <device id>` as the user: `.venv` (pip + piwheels) and `config_local.ini` |
-| `s30_config` | `/etc/mosquitto/conf.d/mosp.conf` (listener 1883, anonymous); ntfy topic in `/etc/mosp/ntfy-topic` |
+| `s30_config` | `/etc/mosquitto/conf.d/mosp.conf` (listener 1883, anonymous); ntfy topic in `/etc/mosp/ntfy-topic` (kept if it exists, e.g. from `prepare_sd.py`) |
 | `s40_services` | services `mosquitto` and `mosp` (from `templates/mosp.service`); IP notification `/usr/local/bin/mosp-notify-ip` with `/etc/cron.d/mosp-notify-ip` |
 
 Why `disable-bt`: on the Pi Zero W, Bluetooth normally uses the PL011 UART and `/dev/serial0` is the
