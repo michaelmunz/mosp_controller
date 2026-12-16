@@ -29,6 +29,15 @@ provisioning is written in Python (standard library only) instead of shell: it i
 and maintain, is checked by ruff and mypy, its logic is unit tested, and one script works on
 Windows, macOS and Linux.
 
+## Only Python 3.13 (Raspberry Pi OS Trixie)
+
+**Decision:** the controller needs Python >= 3.13, so the Raspberry Pi must run Raspberry Pi OS
+Trixie; Bookworm (Python 3.11) is not supported. `bootstrap.py` stops with a clear message on an
+older system.
+**Reasons:** on the Pi the `.venv` uses the Python of the system, and Trixie is the current release
+offered by the Imager. One Python version keeps the CI and the provisioning simple (no differences
+between `firstrun.sh` and cloud-init). piwheels builds the armv6 wheels (pydantic-core) for Trixie.
+
 ## The platform id is the hostname
 
 **Decision:** the platform id is the hostname of the Raspberry Pi and follows the rules of a

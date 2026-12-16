@@ -8,7 +8,7 @@
 - the user is in the group dialout (access to the serial port)
 
 The boot files are edited directly instead of with raspi-config, so the step works the same on
-Bookworm and Trixie. Changes of the boot files need a reboot (bootstrap.py asks for it).
+Raspberry Pi OS. Changes of the boot files need a reboot (bootstrap.py asks for it).
 """
 
 import re

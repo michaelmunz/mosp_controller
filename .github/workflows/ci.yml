@@ -2,7 +2,7 @@
 #
 #   lint         ruff check + format, mypy, shellcheck, lock file and requirements-pi.txt up to date
 #   test         unit and integration tests on Linux against a real Mosquitto broker,
-#                with the Python versions of Raspberry Pi OS (Bookworm: 3.11, Trixie: 3.13)
+#                with Python 3.13 (the Python of Raspberry Pi OS Trixie)
 #   test-windows unit tests on Windows (the GUI is mostly used on Windows PCs)
 
 name: CI
@@ -54,17 +54,13 @@ jobs:
 
   test:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ["3.11", "3.13"]
     steps:
       - uses: actions/checkout@v7
 
       - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
-          python-version: ${{ matrix.python-version }}
+          python-version: "3.13"
 
       - name: Install dependencies
         run: uv sync --locked
@@ -93,7 +89,7 @@ jobs:
       - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
-          python-version: "3.11"
+          python-version: "3.13"
 
       - name: Install dependencies
         run: uv sync --locked

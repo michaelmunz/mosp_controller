@@ -32,9 +32,9 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-# Python >= 3.11 is required (see requires-python in pyproject.toml)
-if ! python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)'; then
-    echo "Error: Python >= 3.11 required, found $(python3 --version)" >&2
+# Python >= 3.13 is required (see requires-python in pyproject.toml)
+if ! python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 13) else 1)'; then
+    echo "Error: Python >= 3.13 required (Raspberry Pi OS Trixie), found $(python3 --version)" >&2
     exit 1
 fi
 

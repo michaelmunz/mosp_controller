@@ -149,16 +149,19 @@ everything as up to date and must not ask for a reboot.
 
 Logs: `sudo journalctl -u mosp-provision` (last run), status: `cat /var/lib/mosp/provisioning-status`.
 
-## Bookworm and Trixie
+## Raspberry Pi OS Trixie only
 
-The setup works on both. Differences that matter:
+The controller needs Python >= 3.13, so only Raspberry Pi OS Trixie is supported (see
+[Decisions](decisions.md)). `bootstrap.py` stops with a clear message if the system Python is
+older, e.g. on a Bookworm ("Legacy") image. What the setup relies on in Trixie:
 
-| | Bookworm | Trixie |
-|---|---|---|
-| Imager settings applied by | `firstrun.sh` | cloud-init (the bootstrap waits with `cloud-init status --wait`) |
-| Network | NetworkManager | Netplan → NetworkManager (`nm-online` works on both) |
-| Python | 3.11 | 3.13 |
-| `/tmp` | on the SD card, cleared at boot | tmpfs (RAM) |
+| | Trixie |
+|---|---|
+| Imager settings applied by | cloud-init (the bootstrap waits with `cloud-init status --wait`) |
+| Network | Netplan → NetworkManager (the bootstrap waits with `nm-online`) |
+| Python | 3.13 (used for the `.venv`) |
+| `/tmp` | tmpfs (RAM), cleared at boot |
+| Boot files | `/boot/firmware` |
 
-Boot files are in `/boot/firmware` on both. `s15_serial` edits them directly instead of calling
-`raspi-config nonint`, whose function names changed between versions.
+`s15_serial` edits the boot files directly instead of calling `raspi-config nonint`, whose
+function names change between releases.

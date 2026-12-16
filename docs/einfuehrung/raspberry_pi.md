@@ -20,7 +20,7 @@ Den [Raspberry Pi Imager](https://www.raspberrypi.com/software/) installieren un
 | Auswahl | Einstellung |
 |---|---|
 | Gerät | **Raspberry Pi Zero** (der Zero W gehört dazu) |
-| Betriebssystem | Raspberry Pi OS (other) → **Raspberry Pi OS Lite (32-bit)** |
+| Betriebssystem | Raspberry Pi OS (other) → **Raspberry Pi OS Lite (32-bit)**, die aktuelle Version (Debian Trixie), nicht „Legacy“ |
 | Speicher | die SD-Karte |
 
 Danach fragt der Imager nach den **Einstellungen** (Anpassung). Dort eintragen:

@@ -63,8 +63,8 @@ uv run python scripts/check.py       # Linux / Raspberry Pi
 On every push and pull request, GitHub Actions run:
 
 - **CI** (`.github/workflows/ci.yml`): ruff check and format, mypy, shellcheck, `uv.lock` and `requirements-pi.txt`
-  up to date, unit and integration tests on Linux with Python 3.11 and 3.13 (Raspberry Pi OS
-  Bookworm and Trixie) against a Mosquitto broker, unit tests on Windows
+  up to date, unit and integration tests on Linux with Python 3.13 (Raspberry Pi OS Trixie)
+  against a Mosquitto broker, unit tests on Windows
 - **Docs** (`.github/workflows/docs.yml`): builds this documentation (warnings are errors) and
   publishes it on GitHub Pages on every push to `main`
 

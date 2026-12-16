@@ -21,6 +21,8 @@ Raspberry Pi and GUI must always run the same version.
 
 ### Changed
 
+- Python 3.13 or newer required, the Raspberry Pi must run Raspberry Pi OS Trixie (Bookworm with
+  Python 3.11 is no longer supported); the CI tests only with Python 3.13
 - The platform id is the hostname of the Raspberry Pi: `setup_local.sh` takes it from the hostname
   and no longer asks for it (`--id` still overrides it). Platform ids follow the rules of a
   hostname: `_` is no longer allowed, `-` not at the start or end, at most 63 characters

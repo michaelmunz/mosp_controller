@@ -28,6 +28,7 @@ import time
 import urllib.request
 from pathlib import Path
 
+MIN_PYTHON = (3, 13)  # Raspberry Pi OS Trixie, see requires-python in pyproject.toml
 REPO_URL = "https://github.com/michaelmunz/mosp_controller.git"
 REPO_DIR = Path("/opt/mosp_controller")
 UNIT = "mosp-provision"
@@ -77,7 +78,7 @@ def output(command: list[str]) -> str:
 
 
 def wait_for_cloud_init() -> None:
-    """Wait for cloud-init, which applies the Imager settings on Trixie (Bookworm has no cloud-init)."""
+    """Wait for cloud-init, which applies the Imager settings on the first boot."""
     if not shutil.which("cloud-init"):
         return
     log("waiting for cloud-init to finish (first boot) ...")
@@ -314,6 +315,11 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if not is_root():
             raise BootstrapError("run this script with sudo: sudo python3 bootstrap.py")
+        if sys.version_info < MIN_PYTHON:
+            raise BootstrapError(
+                f"Python {sys.version.split()[0]} is too old, the controller needs Python >= 3.13. "
+                "Flash Raspberry Pi OS Lite (32-bit) based on Debian Trixie, not the Legacy (Bookworm) version"
+            )
         if not BRANCH_PATTERN.match(args.branch):
             raise BootstrapError(f"invalid branch '{args.branch}'")
         if args.ntfy_topic and not TOPIC_PATTERN.match(args.ntfy_topic):
