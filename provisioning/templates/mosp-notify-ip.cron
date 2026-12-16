@@ -1,0 +1,5 @@
+# IP notification of the MOSP via ntfy.sh (see /usr/local/bin/mosp-notify-ip).
+# Template of provisioning/steps/s40_services.py, installed as /etc/cron.d/mosp-notify-ip.
+# Sends a message only when the IP address changed: 30 s after booting and then every minute.
+@reboot     @USER@  sleep 30 && /usr/local/bin/mosp-notify-ip
+* * * * *   @USER@  /usr/local/bin/mosp-notify-ip

@@ -1,16 +1,20 @@
 #!/bin/bash
 # Sets up the MOSP software on the Raspberry Pi:
-#   1. asks for the id of this MOSP (platform id, e.g. mosp01) and stores it in
-#      src/mosp_controller/cfg/config_local.ini (ignored by git)
+#   1. stores the id of this MOSP (platform id, e.g. mosp01) in
+#      src/mosp_controller/cfg/config_local.ini (ignored by git). The id is the hostname
+#      of the Raspberry Pi (set in the Raspberry Pi Imager), unless --id is given.
 #   2. creates the Python virtual environment .venv and installs the dependencies
 #      from requirements-pi.txt (including this package) with pip
+#
+# Normally this script is run by the provisioning (provisioning/steps/20-app.sh), see
+# docs/guide/provisioning.md. It can also be run by hand, e.g. after a git pull.
 #
 # pip is used instead of uv because the Pi Zero W (armv6) needs prebuilt wheels
 # from piwheels.org (e.g. for pydantic-core), which uv does not use.
 #
-# Usage:  ./setup_local.sh                      set up (or update) everything, asks for the platform id
-#         ./setup_local.sh --id mosp01    set the platform id without asking
-#         ./setup_local.sh --clean              delete .venv first and create it from scratch
+# Usage:  ./setup_local.sh                set up (or update) everything, platform id = hostname
+#         ./setup_local.sh --id mosp01    use another platform id than the hostname
+#         ./setup_local.sh --clean        delete .venv first and create it from scratch
 set -euo pipefail
 
 cd "$(dirname "$0")"
@@ -23,7 +27,7 @@ while [[ $# -gt 0 ]]; do
     case "$1" in
         --clean)    CLEAN=true; shift ;;
         --id)       PLATFORM_ID="${2:-}"; shift 2 ;;
-        -h|--help)  sed -n '2,14p' "$0"; exit 0 ;;
+        -h|--help)  sed -n '2,18p' "$0"; exit 0 ;;
         *)          echo "Unknown option: $1 (see --help)" >&2; exit 1 ;;
     esac
 done
@@ -36,25 +40,17 @@ fi
 
 # --- 1. platform id ---------------------------------------------------------------
 
-# current platform id, if this MOSP was set up before
-CURRENT_ID=$(python3 - "$LOCAL_CONFIG" <<'PY'
-import configparser, sys
-config = configparser.ConfigParser()
-config.read(sys.argv[1])
-print(config.get("MOSP", "platform_id", fallback=""))
-PY
-)
-
+# The platform id is the hostname, so it never has to be typed in. Hostnames are not case
+# sensitive, platform ids are lowercase.
 if [[ -z "$PLATFORM_ID" ]]; then
-    if [[ -t 0 ]]; then
-        read -r -p "Id of this MOSP (lowercase letters, digits, '_', '-', e.g. mosp01) [${CURRENT_ID}]: " PLATFORM_ID
-    fi
-    PLATFORM_ID="${PLATFORM_ID:-$CURRENT_ID}"
+    PLATFORM_ID=$(hostname -s | tr '[:upper:]' '[:lower:]')
 fi
 
-# same rule as validate_platform_id in src/mosp_controller/topics.py
-if [[ ! "$PLATFORM_ID" =~ ^[a-z0-9_-]+$ ]]; then
-    echo "Error: invalid or missing platform id '${PLATFORM_ID}'. Use e.g. --id mosp01" >&2
+# same rule as PLATFORM_ID_PATTERN in src/mosp_controller/platform_id.py (a hostname label in lowercase)
+if [[ ! "$PLATFORM_ID" =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]]; then
+    echo "Error: invalid platform id '${PLATFORM_ID}': only lowercase letters, digits and '-'" \
+         "(not at the start or end) are allowed, e.g. mosp01." >&2
+    echo "Set the hostname to the id of this MOSP (sudo raspi-config, or the Raspberry Pi Imager) or use --id." >&2
     exit 1
 fi
 
@@ -115,4 +111,4 @@ echo "Installing dependencies from requirements-pi.txt ..."
 echo
 echo "Done. MOSP '${PLATFORM_ID}' uses the MQTT topics mosp/${PLATFORM_ID}/..."
 echo "Start the controller with:  ./run.sh --loglevel DEBUG"
-echo "Or install it as a service: sudo cp mosp.service /etc/systemd/system/ && sudo systemctl enable --now mosp"
+echo "(stop the service first if it runs: sudo systemctl stop mosp)"

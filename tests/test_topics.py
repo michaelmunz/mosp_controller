@@ -71,13 +71,29 @@ def test_platform_id_from_topic(topic: str, platform_id):
     assert platform_id_from_topic(topic) == platform_id
 
 
-@pytest.mark.parametrize("platform_id", ["mosp01", "mosp_02", "lab-3", "7"])
+@pytest.mark.parametrize("platform_id", ["mosp01", "lab-3", "7", "a" * 63])
 def test_valid_platform_id(platform_id: str):
     assert validate_platform_id(platform_id) == platform_id
     assert Topics(platform_id).platform_id == platform_id
 
 
-@pytest.mark.parametrize("platform_id", ["", "MOSP01", "mosp 01", "mosp/01", "mosp+", "mosp#", "<platform id>", "mösp"])
+@pytest.mark.parametrize(
+    "platform_id",
+    [
+        "",
+        "MOSP01",
+        "mosp 01",
+        "mosp/01",
+        "mosp+",
+        "mosp#",
+        "<platform id>",
+        "mösp",
+        "mosp_02",  # no "_": the platform id is the hostname
+        "-mosp",
+        "mosp-",
+        "a" * 64,
+    ],
+)
 def test_invalid_platform_id(platform_id: str):
     with pytest.raises(ValueError):
         validate_platform_id(platform_id)

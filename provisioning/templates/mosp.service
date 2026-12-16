@@ -1,0 +1,18 @@
+# MOSP controller as systemd service. Template of provisioning/steps/s40_services.py,
+# installed as /etc/systemd/system/mosp.service (placeholders are replaced by the setup).
+[Unit]
+Description=MOSP controller (serial <-> MQTT gateway)
+After=network-online.target mosquitto.service
+Wants=network-online.target mosquitto.service
+
+[Service]
+Type=simple
+User=@USER@
+WorkingDirectory=@REPO_DIR@
+ExecStart=@REPO_DIR@/run.sh
+Restart=on-failure
+# wait a little before a restart, so e.g. a missing broker does not hit the start limit at once
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

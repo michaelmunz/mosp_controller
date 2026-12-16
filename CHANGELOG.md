@@ -9,6 +9,29 @@ Raspberry Pi and GUI must always run the same version.
 
 ## [Unreleased]
 
+### Added
+
+- Provisioning of the Raspberry Pi (`provisioning/`): flash Raspberry Pi OS Lite with the Raspberry
+  Pi Imager (hostname = device id, user `pi`, WLAN, SSH), then run
+  `uv run provisioning/setup_pi.py <device id>` on the laptop. It waits for the Pi, downloads
+  `bootstrap.py` and sets up everything in idempotent steps as systemd unit `mosp-provision`:
+  packages, serial interface (PL011, Bluetooth off), `.venv` and platform id, Mosquitto, the `mosp`
+  service and an IP notification via ntfy.sh. Running it again updates the Pi.
+- shellcheck in the pre-commit hooks, the CI and `scripts/check.py`; mypy also checks `provisioning/`
+
+### Changed
+
+- The platform id is the hostname of the Raspberry Pi: `setup_local.sh` takes it from the hostname
+  and no longer asks for it (`--id` still overrides it). Platform ids follow the rules of a
+  hostname: `_` is no longer allowed, `-` not at the start or end, at most 63 characters
+- The software is installed in `/opt/mosp_controller` (was `~/mosp/mosp_controller`); the unit
+  `mosp.service` is created from `provisioning/templates/mosp.service` (the file in the repository
+  root was removed). It waits for Mosquitto and restarts after 5 s
+
+### Fixed
+
+- `run.sh` stops if it cannot change into its directory (found by shellcheck)
+
 ## [0.1.1] - 2026-12-03
 
 GUI and Raspberry Pi should be updated together.

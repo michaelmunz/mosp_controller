@@ -35,7 +35,8 @@ Die GUI muss wissen, unter welcher IP-Adresse der Raspberry Pi der MOSP erreichb
 
 1. Die Datei `src/mosp_controller/cfg/config_remote_example.ini` kopieren nach
    `src/mosp_controller/cfg/config_remote.ini`.
-2. In der Kopie bei `host` die IP-Adresse des Raspberry Pi eintragen:
+2. In der Kopie bei `host` die IP-Adresse des Raspberry Pi eintragen (wie man sie findet, steht
+   unter [Raspberry Pi einrichten](raspberry_pi.md#ip-adresse-finden)):
 
    ```ini
    [MQTT]

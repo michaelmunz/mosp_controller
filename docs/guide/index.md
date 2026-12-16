@@ -9,6 +9,7 @@ in the repository itself.
 - [Adding a sensor or actuator](adding_a_sensor.md): extending the serial protocol
 - [Testing](testing.md): unit tests without hardware, integration tests with a broker
 - [Development](development.md): setup, tools, checks before committing, CI
+- [Provisioning](provisioning.md): how the Raspberry Pi is set up, adding a setup step
 - [Decisions](decisions.md): why things are as they are
 
 The [reference](../generated/topics.md) (topics, messages, serial protocol, nodes, API) is generated

@@ -60,7 +60,7 @@ markers = [
 
 [tool.mypy]
 # type checking: uv run mypy
-files = ["src"]
+files = ["src", "provisioning"]
 check_untyped_defs = true
 
 [tool.ruff]
