@@ -3,15 +3,15 @@
 Der Raspberry Pi Zero W der MOSP wird in zwei Schritten eingerichtet:
 
 1. Mit dem **Raspberry Pi Imager** das offizielle Raspberry Pi OS auf die SD-Karte schreiben.
-2. Auf dem eigenen Laptop das **Setup-Skript** starten. Es verbindet sich per SSH mit dem Raspberry Pi
+2. Auf dem eigenen PC das **Setup-Skript** starten. Es verbindet sich per SSH mit dem Raspberry Pi
    und richtet dort alles ein: Pakete, serielle Schnittstelle, MQTT-Broker, Controller als Service.
 
 Voraussetzungen:
 
 - Die [Installation auf dem PC](installation.md) ist erledigt (uv und das Projekt sind auf dem Laptop).
 - Vom Betreuer die **Geräte-ID** der MOSP, z. B. `mosp01`.
-- Ein **WLAN mit 2,4 GHz**, in dem Laptop und Raspberry Pi sind. Der Raspberry Pi Zero W kann kein
-  5 GHz und kein eduroam (WPA2-Enterprise) - z. B. das Labor-WLAN oder ein Hotspot.
+- Ein **WLAN mit 2,4 GHz**, in dem PC und Raspberry Pi sind. Der Raspberry Pi Zero W kann kein
+  5 GHz und kein eduroam (WPA2-Enterprise) - z. B. das Labor-WLAN, WLAN zuhause oder ein Hotspot.
 
 ## 1. SD-Karte beschreiben
 
@@ -46,8 +46,17 @@ Start dauert mehrere Minuten** - das Setup-Skript wartet darauf.
 
 ## 2. Setup-Skript ausführen
 
-Auf dem Laptop im Projektordner zuerst den aktuellen Stand holen, dann das Skript mit der Geräte-ID
-starten:
+Das Setup-Skript liegt im Repository. Es muss also auf dem PC geklont sein, wie unter
+[Projekt herunterladen und einrichten](installation.md#2-projekt-herunterladen-und-einrichten)
+beschrieben. Falls das noch nicht passiert ist:
+
+```bash
+git clone https://github.com/michaelmunz/mosp_controller.git
+cd mosp_controller
+```
+
+Ist das Repository schon geklont, im Projektordner `mosp_controller` zuerst den aktuellen Stand
+holen. Dann das Skript mit der Geräte-ID starten:
 
 ```bash
 git pull
