@@ -102,7 +102,7 @@ def main(argv: list[str] | None = None) -> int:
                 "\n==================================================================\n"
                 f" SETUP FAILED in step {name}.\n"
                 " The messages above show the reason. Fix the problem and run the\n"
-                " setup again (setup_pi.py on your laptop); steps that are already\n"
+                " setup again (setup_pi.py on your PC); steps that are already\n"
                 " done are skipped.\n"
                 "==================================================================",
                 flush=True,

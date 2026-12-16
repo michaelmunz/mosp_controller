@@ -13,7 +13,7 @@ Raspberry Pi and GUI must always run the same version.
 
 - Provisioning of the Raspberry Pi (`provisioning/`): flash Raspberry Pi OS Lite with the Raspberry
   Pi Imager (hostname = device id, user `pi`, WLAN, SSH), then run
-  `uv run provisioning/setup_pi.py <device id>` on the laptop. It waits for the Pi, downloads
+  `uv run provisioning/setup_pi.py <device id>` on the PC. It waits for the Pi, downloads
   `bootstrap.py` and sets up everything in idempotent steps as systemd unit `mosp-provision`:
   packages, serial interface (PL011, Bluetooth off), `.venv` and platform id, Mosquitto, the `mosp`
   service and an IP notification via ntfy.sh. Running it again updates the Pi.

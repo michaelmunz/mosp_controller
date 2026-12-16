@@ -1,4 +1,4 @@
-"""Set up the Raspberry Pi of a MOSP from your laptop (Windows, macOS, Linux).
+"""Set up the Raspberry Pi of a MOSP from your PC (Windows, macOS, Linux).
 
 Run it after flashing the SD card with the Raspberry Pi Imager and switching the Pi on:
 
@@ -40,7 +40,7 @@ HINTS = {
         "The name '{host}' cannot be resolved.\n"
         "  - Names ending in .local (mDNS) are often blocked in university networks and do not work\n"
         "    in every network. Use the IP address of the Pi instead (ntfy link, router, hotspot).\n"
-        "  - Is the hostname correct (= your device id) and is your laptop in the same network?\n"
+        "  - Is the hostname correct (= your device id) and is your PC in the same network?\n"
         "  - Linux: .local needs avahi and nss-mdns."
     ),
     "refused": (
@@ -53,7 +53,7 @@ HINTS = {
         "  - Is it switched on? The first boot takes several minutes.\n"
         "  - Are the WLAN name, password and country correct in the Imager? The Pi Zero W only\n"
         "    supports 2.4 GHz networks.\n"
-        "  - Is your laptop in the same network as the Pi?"
+        "  - Is your PC in the same network as the Pi?"
     ),
     "hostkey": (
         "The host key of '{host}' has changed. This is normal after flashing the SD card again.\n"

@@ -24,7 +24,7 @@ the rules of a hostname: lowercase letters, digits and `-`, not at the start or 
 
 ```mermaid
 sequenceDiagram
-    participant L as Laptop: setup_pi.py
+    participant L as PC: setup_pi.py
     participant P as Pi: bootstrap.py (sudo)
     participant U as Pi: unit mosp-provision
     L->>P: wait for SSH (BatchMode probe)
@@ -39,7 +39,7 @@ sequenceDiagram
 
 | File | Runs on | Purpose |
 |---|---|---|
-| `provisioning/setup_pi.py` | laptop | waits for SSH, explains typical errors, downloads and starts `bootstrap.py` |
+| `provisioning/setup_pi.py` | PC | waits for SSH, explains typical errors, downloads and starts `bootstrap.py` |
 | `provisioning/bootstrap.py` | Pi, root | waits for the first boot, clones/updates the repository, starts `provision.py`, shows the log, asks to reboot |
 | `provisioning/provision.py` | Pi, root, systemd unit `mosp-provision` | runs the steps, writes the status |
 | `provisioning/common.py` | Pi | helpers of the steps (idempotent file installation, templates, reboot flag) |
@@ -48,7 +48,7 @@ sequenceDiagram
 | `provisioning/files/` | Pi | files installed as they are (e.g. `mosp-notify-ip.sh`) |
 
 All provisioning code uses only the Python standard library: on the Pi it runs with the system
-Python before any virtual environment exists, on the laptop it needs nothing but Python and `ssh`.
+Python before any virtual environment exists, on the PC it needs nothing but Python and `ssh`.
 
 Some details:
 
@@ -132,7 +132,7 @@ everything as up to date and must not ask for a reboot.
 
 ## Running the setup again
 
-- From the laptop: `uv run provisioning/setup_pi.py mosp01` (update to `main`), options
+- From the PC: `uv run provisioning/setup_pi.py mosp01` (update to `main`), options
   `--branch`, `--ntfy-topic`, `--force` (overwrite local changes in `/opt/mosp_controller`).
 - On the Pi, with the bootstrap of the clone: `sudo python3 /opt/mosp_controller/provisioning/bootstrap.py`
 - Only the steps, without updating the repository:

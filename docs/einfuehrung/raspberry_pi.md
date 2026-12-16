@@ -46,17 +46,13 @@ Start dauert mehrere Minuten** - das Setup-Skript wartet darauf.
 
 ## 2. Setup-Skript ausführen
 
-Das Setup-Skript liegt im Repository. Es muss also auf dem PC geklont sein, wie unter
-[Projekt herunterladen und einrichten](installation.md#2-projekt-herunterladen-und-einrichten)
-beschrieben. Falls das noch nicht passiert ist:
+Das Setup-Skript liegt im Repository und wird mit uv gestartet. Beides muss also auf dem PC
+eingerichtet sein, wie unter
+[uv installieren und Projekt einrichten](installation.md#1-uv-installieren-und-projekt-einrichten)
+beschrieben.
 
-```bash
-git clone https://github.com/michaelmunz/mosp_controller.git
-cd mosp_controller
-```
-
-Ist das Repository schon geklont, im Projektordner `mosp_controller` zuerst den aktuellen Stand
-holen. Dann das Skript mit der Geräte-ID starten:
+Im Projektordner `mosp_controller` zuerst den aktuellen Stand holen, dann das Skript mit der
+Geräte-ID starten:
 
 ```bash
 git pull

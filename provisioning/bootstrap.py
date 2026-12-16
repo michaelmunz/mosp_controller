@@ -1,6 +1,6 @@
 """Bootstrap of the MOSP setup on the Raspberry Pi, run as root (sudo python3 bootstrap.py).
 
-Normally started by setup_pi.py on the laptop, which downloads this file first.
+Normally started by setup_pi.py on the PC, which downloads this file first.
 
 1. waits until the first boot is finished: cloud-init, network, synchronized clock (the Pi has no
    real time clock - with a wrong time HTTPS and git fail)

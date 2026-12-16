@@ -17,7 +17,7 @@ import provision  # noqa: E402
 import setup_pi  # noqa: E402
 from steps import s15_serial, s30_config  # noqa: E402
 
-# --- setup_pi.py (laptop) ----------------------------------------------------------------------
+# --- setup_pi.py (PC) ----------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -97,7 +97,7 @@ def test_invalid_hostname(hostname: str):
         bootstrap.device_id_from_hostname(hostname)
 
 
-def test_same_patterns_on_laptop_and_pi():
+def test_same_patterns_on_pc_and_pi():
     assert bootstrap.TOPIC_PATTERN.pattern == setup_pi.TOPIC_PATTERN.pattern == s30_config.TOPIC_PATTERN.pattern
     assert bootstrap.BRANCH_PATTERN.pattern == setup_pi.BRANCH_PATTERN.pattern
     assert bootstrap.REBOOT_FLAG == common.REBOOT_FLAG
