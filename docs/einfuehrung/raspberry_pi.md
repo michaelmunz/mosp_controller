@@ -8,7 +8,7 @@ Der Raspberry Pi Zero W der MOSP wird in zwei Schritten eingerichtet:
 
 Voraussetzungen:
 
-- Die [Installation auf dem PC](installation.md) ist erledigt (uv und das Projekt sind auf dem Laptop).
+- Die [Installation auf dem PC](installation.md) ist erledigt (uv und das Projekt sind auf dem PC).
 - Vom Betreuer die **Geräte-ID** der MOSP, z. B. `mosp01`.
 - Ein **WLAN mit 2,4 GHz**, in dem PC und Raspberry Pi sind. Der Raspberry Pi Zero W kann kein
   5 GHz und kein eduroam (WPA2-Enterprise) - z. B. das Labor-WLAN, WLAN zuhause oder ein Hotspot.
@@ -111,7 +111,7 @@ anderen WLAN ändern. Möglichkeiten, sie herauszufinden:
 ## Typische Probleme
 
 `The name 'mosp01.local' cannot be resolved`
-: Das Netz leitet mDNS (`.local`) nicht weiter, oder Laptop und Raspberry Pi sind in verschiedenen
+: Das Netz leitet mDNS (`.local`) nicht weiter, oder PC und Raspberry Pi sind in verschiedenen
   Netzen. Die IP-Adresse statt des Namens verwenden (siehe oben). Unter Linux braucht `.local` die
   Pakete `avahi-daemon` und `libnss-mdns`.
 
@@ -152,7 +152,7 @@ Verbindung während des Setups abgebrochen
 
 ## Aktualisieren
 
-Ein Update der Software auf dem Raspberry Pi ist dasselbe wie das Einrichten: auf dem Laptop
+Ein Update der Software auf dem Raspberry Pi ist dasselbe wie das Einrichten: auf dem PC
 
 ```bash
 git pull
