@@ -9,6 +9,12 @@ Raspberry Pi and GUI must always run the same version.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-16
+
+GUI and Raspberry Pi must be updated together. The Raspberry Pi has to be set up again with the new
+provisioning (Raspberry Pi OS Trixie, Python 3.13), see the documentation "Raspberry Pi einrichten".
+Platform ids must not contain `_` anymore.
+
 ### Added
 
 - Provisioning of the Raspberry Pi (`provisioning/`): flash Raspberry Pi OS Lite with the Raspberry
@@ -114,6 +120,7 @@ and the GUI must be updated together, on the Raspberry Pi run `./setup_local.sh`
 
 - The microcontroller does not stop the motors by itself if commands stop arriving
 
-[Unreleased]: https://github.com/michaelmunz/mosp_controller/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/michaelmunz/mosp_controller/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/michaelmunz/mosp_controller/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/michaelmunz/mosp_controller/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/michaelmunz/mosp_controller/releases/tag/v0.1.0
