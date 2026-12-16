@@ -35,6 +35,7 @@ src/mosp_controller/     Python package
   remote/                GUI (mosp-gui) and command line (mosp-remote-cli) for the PC
   cfg/                   configuration files
 tests/                   unit tests; integration/: tests with a real MQTT broker
+provisioning/            setup of the Raspberry Pi (setup_pi.py, bootstrap.py, steps), see provisioning.md
 docs/                    this documentation (Sphinx)
 scripts/                 check.py (local CI checks), gen_docs.py (generated documentation pages)
 .github/workflows/       continuous integration
@@ -45,7 +46,8 @@ scripts/                 check.py (local CI checks), gen_docs.py (generated docu
 Code style: ruff checks errors and docstrings (Google style, required for modules, classes and
 public functions), mypy checks the type annotations (`uv run mypy`).
 
-The **pre-commit hooks** run ruff (lint + format) and a few file checks on every `git commit`. A
+The **pre-commit hooks** run ruff (lint + format), shellcheck (shell scripts) and a few file checks on
+every `git commit`. A
 commit with errors is stopped; formatting is fixed directly - check the changes and commit again.
 
 Before pushing, run **all checks of the CI locally**:
@@ -60,7 +62,7 @@ uv run python scripts/check.py       # Linux / Raspberry Pi
 
 On every push and pull request, GitHub Actions run:
 
-- **CI** (`.github/workflows/ci.yml`): ruff check and format, `uv.lock` and `requirements-pi.txt`
+- **CI** (`.github/workflows/ci.yml`): ruff check and format, mypy, shellcheck, `uv.lock` and `requirements-pi.txt`
   up to date, unit and integration tests on Linux with Python 3.11 and 3.13 (Raspberry Pi OS
   Bookworm and Trixie) against a Mosquitto broker, unit tests on Windows
 - **Docs** (`.github/workflows/docs.yml`): builds this documentation (warnings are errors) and

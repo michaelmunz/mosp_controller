@@ -127,6 +127,10 @@ def main() -> int:
             ["uv", "run", "--locked", "ruff", "format", "--check"],
         )
         step("mypy (type checking)", ["uv", "run", "--locked", "mypy"])
+        step(
+            "shellcheck (shell scripts, via the pre-commit hook)",
+            ["uv", "run", "--locked", "pre-commit", "run", "shellcheck", "--all-files"],
+        )
         step("uv lock --check (uv.lock matches pyproject.toml)", ["uv", "lock", "--check"])
         check_requirements_pi()
         step(

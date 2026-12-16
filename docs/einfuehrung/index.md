@@ -40,8 +40,8 @@ MQTT-Broker
 ## Wichtige Begriffe
 
 Plattform-ID
-: Name einer MOSP, z. B. `mosp01`. Sie wird beim Einrichten des Raspberry Pi festgelegt und ist Teil
-  aller Nachrichten-Adressen. So können mehrere Plattformen ein Netzwerk teilen.
+: Name einer MOSP, z. B. `mosp01`, vom Betreuer vergeben (auch Geräte-ID). Sie ist der Hostname des
+  Raspberry Pi und Teil aller Nachrichten-Adressen. So können mehrere Plattformen ein Netzwerk teilen.
 
 MQTT, Topic, Nachricht
 : MQTT ist ein Protokoll nach dem Prinzip *Publish/Subscribe*: Ein Programm *veröffentlicht*
@@ -57,7 +57,7 @@ Node
 ## Wie geht es weiter?
 
 1. [Installation auf dem PC](installation.md)
-2. [Raspberry Pi einrichten](raspberry_pi.md) (meist schon erledigt)
+2. [Raspberry Pi einrichten](raspberry_pi.md): SD-Karte beschreiben und Setup-Skript ausführen
 3. [Erste Fahrt](erste_fahrt.md)
 4. [Sicherheit](sicherheit.md) - **bitte vor der ersten Fahrt lesen**
 5. [Nächste Schritte](naechste_schritte.md): eigene Nodes entwickeln

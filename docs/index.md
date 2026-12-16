@@ -36,6 +36,7 @@ guide/adding_a_sensor
 guide/writing_a_guard
 guide/testing
 guide/development
+guide/provisioning
 guide/decisions
 ```
 

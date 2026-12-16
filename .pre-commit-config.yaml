@@ -30,6 +30,13 @@ repos:
         files: ^(pyproject\.toml|uv\.lock)$
         pass_filenames: false
 
+  # shellcheck finds common errors in shell scripts (quoting, typos, unsafe constructs).
+  # shellcheck-py brings the shellcheck binary, so it also works on Windows.
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.12.0.1
+    hooks:
+      - id: shellcheck
+
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v5.0.0
     hooks:

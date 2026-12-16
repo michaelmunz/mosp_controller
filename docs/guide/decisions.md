@@ -17,6 +17,25 @@ that matters here: components can run on the platform or on a PC.
 only on piwheels.org, which uv does not use. `requirements-pi.txt` is exported from `uv.lock`, so
 both use the same versions; the CI checks that it is up to date.
 
+## Provisioning with scripts instead of an own image
+
+**Decision:** students flash the official Raspberry Pi OS Lite with the Raspberry Pi Imager
+(hostname = device id, user, WLAN, SSH) and run `provisioning/setup_pi.py`, which sets up the Pi
+from the repository. See [Provisioning](provisioning.md).
+**Reasons:** an own image has to be rebuilt and distributed for every change and gets old; the
+scripts are versioned with the code, reviewed and tested like it. The Imager already handles the
+personal settings (passwords, WLAN), so no secrets are needed in the public repository. The
+provisioning is written in Python (standard library only) instead of shell: it is easier to read
+and maintain, is checked by ruff and mypy, its logic is unit tested, and one script works on
+Windows, macOS and Linux.
+
+## The platform id is the hostname
+
+**Decision:** the platform id is the hostname of the Raspberry Pi and follows the rules of a
+hostname (lowercase letters, digits, `-`; no `_`).
+**Reasons:** the id is entered only once, in the Imager - students never type it again, and the
+name in the network matches the name in the GUI.
+
 ## One process, one MQTT connection on the Raspberry Pi
 
 **Decision:** all nodes of the controller share one `MqttBus`.
