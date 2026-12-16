@@ -34,7 +34,7 @@ uv run mosp-gui
 ```
 
 Requires [uv](https://docs.astral.sh/uv/). Setting up the Raspberry Pi: flash Raspberry Pi OS Lite with the
-Raspberry Pi Imager (hostname = device id, user `pi`, WLAN, SSH), then run
+[Raspberry Pi Imager](https://www.raspberrypi.com/software/) (hostname = device id, user `pi`, WLAN, SSH), then run
 `uv run provisioning/setup_pi.py <device id>` on the PC, see the
 [documentation](https://michaelmunz.github.io/mosp_controller/einfuehrung/raspberry_pi.html).
 

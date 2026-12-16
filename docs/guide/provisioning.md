@@ -6,7 +6,7 @@ typical problems) is described in [Raspberry Pi einrichten](../einfuehrung/raspb
 ## Idea
 
 There is **no own image**. Students flash the official **Raspberry Pi OS Lite (32-bit)** with the
-Raspberry Pi Imager (the Pi Zero W is armv6, no 64 bit) and enter there:
+[Raspberry Pi Imager](https://www.raspberrypi.com/software/) (the Pi Zero W is armv6, no 64 bit) and enter there:
 
 - hostname = **device id** assigned by the supervisor, e.g. `mosp01`
 - user `pi` with a password of their choice, WLAN, SSH enabled

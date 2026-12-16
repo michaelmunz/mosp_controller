@@ -2,7 +2,7 @@
 
 Der Raspberry Pi Zero W der MOSP wird in zwei Schritten eingerichtet:
 
-1. Mit dem **Raspberry Pi Imager** das offizielle Raspberry Pi OS auf die SD-Karte schreiben.
+1. Mit dem **[Raspberry Pi Imager](https://www.raspberrypi.com/software/)** das offizielle Raspberry Pi OS auf die SD-Karte schreiben.
 2. Auf dem eigenen PC das **Setup-Skript** starten. Es verbindet sich per SSH mit dem Raspberry Pi
    und richtet dort alles ein: Pakete, serielle Schnittstelle, MQTT-Broker, Controller als Service.
 
@@ -15,7 +15,7 @@ Voraussetzungen:
 
 ## 1. SD-Karte beschreiben
 
-Den [Raspberry Pi Imager](https://www.raspberrypi.com/software/) installieren und starten:
+Den Raspberry Pi Imager von der Download-Seite <https://www.raspberrypi.com/software/> herunterladen, installieren und starten:
 
 | Auswahl | Einstellung |
 |---|---|
