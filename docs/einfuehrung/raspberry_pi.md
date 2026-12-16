@@ -42,7 +42,7 @@ oder Ende), **kein** `_`. Eine falsche ID lässt sich nur durch neues Beschreibe
 ```
 
 Dann die SD-Karte schreiben lassen, in den Raspberry Pi stecken und ihn einschalten. Der **erste
-Start dauert mehrere Minuten** - das Setup-Skript wartet darauf.
+Start dauert mehrere Minuten**, danach ist der Raspberry Pi im WLAN.
 
 ## 2. Setup-Skript ausführen
 
@@ -51,17 +51,22 @@ eingerichtet sein, wie unter
 [uv installieren und Projekt einrichten](installation.md#1-uv-installieren-und-projekt-einrichten)
 beschrieben.
 
+Das Skript braucht die **IP-Adresse** des Raspberry Pi. Beim ersten Einrichten steht sie in der
+Liste der verbundenen Geräte im **Router oder Hotspot** (der Raspberry Pi erscheint dort mit seiner
+Geräte-ID als Name, z. B. `mosp01`). Weitere Möglichkeiten stehen unter [IP-Adresse finden](#ip-adresse-finden).
+
 Im Projektordner `mosp_controller` zuerst den aktuellen Stand holen, dann das Skript mit der
-Geräte-ID starten:
+IP-Adresse starten - `<IP-Adresse>` durch die echte Adresse ersetzen, z. B. `192.168.1.23`:
 
 ```bash
 git pull
-uv run provisioning/setup_pi.py mosp01
+uv run provisioning/setup_pi.py <IP-Adresse>
 ```
 
 Das funktioniert gleich unter **Windows** (PowerShell), **macOS** und **Linux**. Das Skript
 
-1. wartet, bis der Raspberry Pi per SSH erreichbar ist (bis zu 15 Minuten),
+1. wartet, bis der Raspberry Pi per SSH erreichbar ist (bis zu 15 Minuten, falls der erste Start
+   noch nicht fertig ist),
 2. verbindet sich als Benutzer `pi` - dabei wird nach dem **Passwort aus dem Imager** gefragt,
    eventuell ein zweites Mal (für `sudo`),
 3. lädt das Setup auf den Raspberry Pi und zeigt seine Ausgaben an.
@@ -86,53 +91,54 @@ Nach dem Neustart läuft der Controller automatisch. Weiter geht es mit
 [Verbindung zur MOSP einstellen](installation.md) (Schritt 3) und der
 [ersten Fahrt](erste_fahrt.md).
 
-Statt der Geräte-ID kann man auch die IP-Adresse angeben, z. B. wenn `mosp01.local` nicht gefunden
-wird: `uv run provisioning/setup_pi.py 192.168.1.23`. Alle Optionen zeigt
+In Netzen, die mDNS erlauben, geht statt der IP-Adresse auch die Geräte-ID:
+`uv run provisioning/setup_pi.py mosp01` (das Skript hängt `.local` an). Alle Optionen zeigt
 `uv run provisioning/setup_pi.py --help`.
 
 ## IP-Adresse finden
 
-Die GUI braucht die IP-Adresse des Raspberry Pi. Sie kann sich nach jedem Neustart oder in einem
-anderen WLAN ändern. Möglichkeiten, sie herauszufinden:
+Das Setup-Skript und die GUI brauchen die IP-Adresse des Raspberry Pi. Sie kann sich nach jedem
+Neustart oder in einem anderen WLAN ändern. Möglichkeiten, sie herauszufinden:
 
-- **ntfy-Link** aus der Zusammenfassung: im Browser öffnen oder in der App
+- **Router oder Hotspot**: Die Liste der verbundenen Geräte zeigt den Raspberry Pi mit seinem
+  Hostnamen (= Geräte-ID). Das ist der Weg beim ersten Einrichten.
+- **ntfy-Link** aus der Zusammenfassung (erst nach dem ersten Setup): im Browser öffnen oder in der App
   [ntfy](https://ntfy.sh) abonnieren. Der Raspberry Pi schickt etwa 30 Sekunden nach jedem Start und
   bei jeder Änderung eine Nachricht „Neue IP: ...“. Der Link ist geheim: Wer ihn kennt, sieht die
   IP-Adressen - nicht weitergeben.
 - **Hostname**: `ping mosp01.local`. Funktioniert nur, wenn das Netz mDNS erlaubt - in Hochschulnetzen
   oft nicht.
-- **Router oder Hotspot**: Die Liste der verbundenen Geräte zeigt den Raspberry Pi mit seinem
-  Hostnamen.
 
 ## Typische Probleme
 
 `The name 'mosp01.local' cannot be resolved`
-: Das Netz leitet mDNS (`.local`) nicht weiter, oder PC und Raspberry Pi sind in verschiedenen
-  Netzen. Die IP-Adresse statt des Namens verwenden (siehe oben). Unter Linux braucht `.local` die
+: Es wurde die Geräte-ID statt der IP-Adresse angegeben, und das Netz leitet mDNS (`.local`) nicht
+  weiter - oder PC und Raspberry Pi sind in verschiedenen Netzen. Die IP-Adresse verwenden (siehe
+  [IP-Adresse finden](#ip-adresse-finden)). Unter Linux braucht `.local` die
   Pakete `avahi-daemon` und `libnss-mdns`.
 
 `The Pi does not answer`
-: Raspberry Pi eingeschaltet? Erster Start noch nicht fertig? WLAN-Daten im Imager richtig, und ist
+: IP-Adresse richtig? Raspberry Pi eingeschaltet? Erster Start noch nicht fertig? WLAN-Daten im Imager richtig, und ist
   es ein 2,4-GHz-WLAN? Bei falschen WLAN-Daten die SD-Karte neu beschreiben.
 
 `The Pi answers, but refuses SSH connections`
 : SSH wurde im Imager nicht aktiviert - SD-Karte neu beschreiben. Kurz nach dem Einschalten kann das
   auch noch der erste Start sein: einige Minuten warten und erneut versuchen.
 
-`The host key of 'mosp01.local' has changed`
+`The host key of '<IP-Adresse>' has changed`
 : Normal nach dem Neubeschreiben der SD-Karte: Der Raspberry Pi hat einen neuen Schlüssel. Den alten
   entfernen und das Skript erneut starten:
 
   ```bash
-  ssh-keygen -R mosp01.local
+  ssh-keygen -R <IP-Adresse>
   ```
 
-  Wurde die IP-Adresse verwendet, auch `ssh-keygen -R <IP-Adresse>`.
+  Wurde die Geräte-ID verwendet, entsprechend `ssh-keygen -R mosp01.local`.
 
 `Permission denied` bei der Passwortabfrage
 : Benutzername oder Passwort stimmen nicht mit den Einstellungen im Imager überein. Der Benutzername
   ist `pi`; ein anderer kann als zweites Argument angegeben werden:
-  `uv run provisioning/setup_pi.py mosp01 meinname`.
+  `uv run provisioning/setup_pi.py <IP-Adresse> meinname`.
 
 `the hostname '...' is not a valid device id`
 : Im Imager wurde ein ungültiger Hostname eingetragen (z. B. mit `_` oder mit `-` am Anfang oder Ende).
@@ -140,7 +146,7 @@ anderen WLAN ändern. Möglichkeiten, sie herauszufinden:
 
 Verbindung während des Setups abgebrochen
 : Das Setup läuft auf dem Raspberry Pi weiter. Das Skript einfach erneut starten - es zeigt dann die
-  Ausgaben des laufenden Setups an. Oder direkt: `ssh -t pi@mosp01.local sudo journalctl -fu mosp-provision`.
+  Ausgaben des laufenden Setups an. Oder direkt: `ssh -t pi@<IP-Adresse> sudo journalctl -fu mosp-provision`.
 
 `SETUP FAILED in step ...`
 : Die Zeilen davor nennen den Grund. Nach der Behebung das Skript erneut starten: Was schon
@@ -152,7 +158,7 @@ Ein Update der Software auf dem Raspberry Pi ist dasselbe wie das Einrichten: au
 
 ```bash
 git pull
-uv run provisioning/setup_pi.py mosp01
+uv run provisioning/setup_pi.py <IP-Adresse>
 ```
 
 Das Setup holt den neuesten Stand aus dem Repository und ändert nur, was nicht mehr aktuell ist.
@@ -164,7 +170,7 @@ PC `uv sync` ausführen.
 
 ## Auf dem Raspberry Pi
 
-Anmelden mit `ssh pi@mosp01.local` (oder der IP-Adresse). Die Software liegt unter
+Anmelden mit `ssh pi@<IP-Adresse>`. Die Software liegt unter
 `/opt/mosp_controller`.
 
 ### Der Controller als Service

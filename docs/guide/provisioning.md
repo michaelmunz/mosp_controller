@@ -124,7 +124,7 @@ have LF line endings (`.gitattributes`).
 Run the setup of a branch on a Pi before merging:
 
 ```bash
-uv run provisioning/setup_pi.py mosp01 --branch my-branch
+uv run provisioning/setup_pi.py <IP address> --branch my-branch
 ```
 
 The bootstrap is downloaded from the same branch. Run it **twice**: the second run must report
@@ -132,7 +132,7 @@ everything as up to date and must not ask for a reboot.
 
 ## Running the setup again
 
-- From the PC: `uv run provisioning/setup_pi.py mosp01` (update to `main`), options
+- From the PC: `uv run provisioning/setup_pi.py <IP address>` (update to `main`), options
   `--branch`, `--ntfy-topic`, `--force` (overwrite local changes in `/opt/mosp_controller`).
 - On the Pi, with the bootstrap of the clone: `sudo python3 /opt/mosp_controller/provisioning/bootstrap.py`
 - Only the steps, without updating the repository:

@@ -2,8 +2,9 @@
 
 Run it after flashing the SD card with the Raspberry Pi Imager and switching the Pi on:
 
-    uv run provisioning/setup_pi.py mosp01              # hostname = device id, ".local" is added
-    uv run provisioning/setup_pi.py 192.168.1.23        # or the IP address of the Pi
+    uv run provisioning/setup_pi.py 192.168.1.23        # IP address of the Pi (router / hotspot)
+    uv run provisioning/setup_pi.py mosp01              # or hostname = device id, ".local" is added
+                                                        # (only in networks that allow mDNS)
 
 The script waits until the Pi answers via SSH (the first boot takes several minutes), connects with
 "ssh -t", downloads provisioning/bootstrap.py of the repository on the Pi and starts it with sudo.
@@ -39,7 +40,7 @@ HINTS = {
     "resolve": (
         "The name '{host}' cannot be resolved.\n"
         "  - Names ending in .local (mDNS) are often blocked in university networks and do not work\n"
-        "    in every network. Use the IP address of the Pi instead (ntfy link, router, hotspot).\n"
+        "    in every network. Use the IP address of the Pi instead (router, hotspot, ntfy link).\n"
         "  - Is the hostname correct (= your device id) and is your PC in the same network?\n"
         "  - Linux: .local needs avahi and nss-mdns."
     ),
@@ -50,6 +51,7 @@ HINTS = {
     ),
     "timeout": (
         "The Pi does not answer.\n"
+        "  - Is the IP address correct (list of devices in the router or hotspot)?\n"
         "  - Is it switched on? The first boot takes several minutes.\n"
         "  - Are the WLAN name, password and country correct in the Imager? The Pi Zero W only\n"
         "    supports 2.4 GHz networks.\n"
@@ -149,7 +151,9 @@ def wait_for_ssh(target: str, host: str, timeout: float) -> None:
 def main(argv: list[str] | None = None) -> int:
     """Run the setup; returns the exit code."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("host", help="hostname = device id (e.g. mosp01; .local is added) or IP address of the Pi")
+    parser.add_argument(
+        "host", help="IP address of the Pi (e.g. 192.168.1.23), or hostname = device id (e.g. mosp01; .local is added)"
+    )
     parser.add_argument("user", nargs="?", default="pi", help="user name from the Imager (default: pi)")
     parser.add_argument("--branch", default="main", help="branch or tag of the repository (default: main)")
     parser.add_argument("--ntfy-topic", default="", help="ntfy.sh topic of the IP notification (default: generated)")
